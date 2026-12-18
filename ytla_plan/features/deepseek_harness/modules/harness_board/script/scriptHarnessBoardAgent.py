@@ -44,18 +44,28 @@ def read_optional_text(value, file_path, label: str) -> str:
     raise SystemExit(f"{label} 不能为空；请提供 --{label} 或 --{label}-file")
 
 
+def _resolve_item_id(args) -> int:
+    """Accept either a positional item_id or the more explicit --id."""
+    value = getattr(args, 'id_option', None)
+    if value is None:
+        value = getattr(args, 'item_id', None)
+    if value is None:
+        raise SystemExit("需要提供 item_id：位置参数或 --id")
+    return value
+
+
 def command_brief(_args) -> dict:
     return {'success': True, 'data': board.get_agent_brief()}
 
 
 def command_show(args) -> dict:
-    return {'success': True, 'data': {'item': board.get_item(args.item_id)}}
+    return {'success': True, 'data': {'item': board.get_item(_resolve_item_id(args))}}
 
 
 def command_respond(args) -> dict:
     message = read_optional_text(args.message, args.message_file, 'message')
     result = board.agent_respond({
-        'item_id': args.item_id,
+        'item_id': _resolve_item_id(args),
         'message': message,
         'status': args.status,
     })
@@ -76,7 +86,7 @@ def command_idea(args) -> dict:
 
 
 def command_move(args) -> dict:
-    item = board.move_item(args.item_id, {'status': args.status})
+    item = board.move_item(_resolve_item_id(args), {'status': args.status})
     return {'success': True, 'data': {'item': item}}
 
 
@@ -98,11 +108,13 @@ def build_parser() -> argparse.ArgumentParser:
     brief.set_defaults(func=command_brief)
 
     show = subparsers.add_parser('show', help='Show one item with comments')
-    show.add_argument('item_id', type=int)
+    show.add_argument('item_id', nargs='?', type=int)
+    show.add_argument('--id', dest='id_option', type=int)
     show.set_defaults(func=command_show)
 
     respond = subparsers.add_parser('respond', help='Reply to an item as deepseek_harness')
-    respond.add_argument('item_id', type=int)
+    respond.add_argument('item_id', nargs='?', type=int)
+    respond.add_argument('--id', dest='id_option', type=int)
     respond.add_argument('--message')
     respond.add_argument('--message-file')
     respond.add_argument('--status', default='review',
@@ -119,7 +131,8 @@ def build_parser() -> argparse.ArgumentParser:
     idea.set_defaults(func=command_idea)
 
     move = subparsers.add_parser('move', help='Move an item to another lane')
-    move.add_argument('item_id', type=int)
+    move.add_argument('item_id', nargs='?', type=int)
+    move.add_argument('--id', dest='id_option', type=int)
     move.add_argument('--status', required=True,
                       choices=['inbox', 'planned', 'doing', 'review', 'done'])
     move.set_defaults(func=command_move)
