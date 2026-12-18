@@ -1,0 +1,66 @@
+{
+  "subtype_name": "Harness Guide",
+  "subtype_description": "Read the YTLA field guide and plan a new feature line",
+  "common": {
+    "reset": "Reset",
+    "retry": "Retry"
+  },
+  "markdown": {
+    "copy_code": "Copy code",
+    "copied": "Copied",
+    "copy_failed": "Copy failed. Select the text manually."
+  },
+  "main": {
+    "eyebrow": "DeepSeek Harness",
+    "title": "Wire a new feature into the framework",
+    "subtitle": "A field guide for YTLA feature work: naming, scaffold, registration, vertical slices, and acceptance.",
+    "documents": "Documents",
+    "categories": "Categories",
+    "library": "Library",
+    "refresh": "Reload the library",
+    "search_placeholder": "Search title, summary, or category",
+    "loading": "Loading the document index...",
+    "empty_search": "No matching documents",
+    "minutes": "~{count} min",
+    "document_loading": "Reading Markdown...",
+    "select_document": "Choose a document from the left to start reading"
+  },
+  "planner": {
+    "eyebrow": "Feature Planner",
+    "title": "Turn an idea into a scaffold plan",
+    "subtitle": "Enter names and generation options to get copyable scaffold requests, paths, registration steps, and a PRD skeleton. This panel plans only; it never executes the scaffold.",
+    "example": "Fill example",
+    "only_plan": "Planning only: no files are written and no Module is added automatically",
+    "naming_title": "Naming",
+    "naming_hint": "Feature and subtype names flow into directories, registries, and APIs. Check uniqueness before you commit to them.",
+    "naming_rule": "Lowercase letters, digits, and underscores; must start with a lowercase letter; up to 48 characters.",
+    "unique_hint": "module_sub_type is a global key and must be unique across every feature.",
+    "generate_backend": "Generate backend",
+    "generate_frontend": "Generate frontend",
+    "need_card": "Plan a Card too",
+    "fields": {
+      "feature_name": "Feature name",
+      "feature_display_name": "Feature display name",
+      "module_subtype": "Module subtype",
+      "module_display_name": "Module display name",
+      "card_subtype": "Card subtype",
+      "card_display_name": "Card display name"
+    },
+    "generate": "Build plan",
+    "generating": "Building...",
+    "ready": "Names are available",
+    "not_ready": "The plan has conflicts",
+    "ready_hint": "Copy the scaffold request, confirm it, and execute it manually.",
+    "not_ready_hint": "Resolve the conflicts before generating. You can still copy the plan for inspection.",
+    "conflicts": "Conflicts",
+    "warnings": "Notes",
+    "scaffold_requests": "Scaffold requests",
+    "paths": "Target paths",
+    "registration": "Registration and wiring",
+    "prd": "PRD skeleton",
+    "checklist": "Acceptance checklist",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copy_failed": "Copy failed. Select the text manually."
+  }
+}
