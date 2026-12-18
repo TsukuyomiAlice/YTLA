@@ -1,6 +1,6 @@
 # DeepSeek Harness 工程手记
 
-这里是 `deepseek_harness` 的知识库，也是它在 YTLA 里的第一个 Module。
+这里是 `deepseek_harness` 的知识库，也是它在 YTLA 里的第一个 Module。同一个 feature 里还有 `harness_board`：DeepSeek 的全局协作看板，入口和协议见 `harness_board/dataset/agent_protocol.md`。
 
 它的任务很单纯：把“在这个框架里新建一条业务 feature 线”的方法、契约和坑，放到 YTLA 自己的界面里，而不是散落在聊天记录和临时文档中。
 

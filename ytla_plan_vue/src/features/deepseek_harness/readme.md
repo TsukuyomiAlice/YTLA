@@ -6,9 +6,9 @@
 
 # deepseek_harness
 
-### DeepSeek Harness
+### YTLA 应用
 
-### Tsukuyomi Alice
+### DeepSeek Harness
 
 version 1.0
 
@@ -18,12 +18,10 @@ version 1.0
 
 ## 概念
 
-DeepSeek Harness 是 YTLA 的工程手册 feature，当前包含一个 `harness_guide` Module。
+DeepSeek Harness 是 YTLA 的工程手册与人机协作 feature，当前包含两个 Module：
 
-- 主面板：Markdown 知识库目录、检索和阅读；
-- 子面板：feature 规划器，生成 scaffold 请求、注册步骤和 PRD 骨架。
-
-文档正文来自后端 Module 的 `dataset/docs/`，前端不内置副本。
+- `harness_guide`：Markdown 知识库、检索、阅读和 feature 规划器；
+- `harness_board`：全局 Kanban、条目详情/评论、协作队列和 Agent 协议。
 
 ## 应用包目录
 
@@ -31,13 +29,8 @@ DeepSeek Harness 是 YTLA 的工程手册 feature，当前包含一个 `harness_
 src/features/deepseek_harness/
 ├─ modules/
 │  ├─ _type/
-│  └─ harness_guide/
-│     ├─ components/
-│     ├─ composables/
-│     ├─ definitions/
-│     ├─ services/
-│     ├─ stores/
-│     └─ ...
+│  ├─ harness_guide/
+│  └─ harness_board/
 └─ documents/
 ```
 
@@ -46,3 +39,4 @@ src/features/deepseek_harness/
 ### 2026-12-18
 - 新建 feature
 - 加入指南阅读器与规划器
+- 加入 Harness Board 看板与 Agent 入口

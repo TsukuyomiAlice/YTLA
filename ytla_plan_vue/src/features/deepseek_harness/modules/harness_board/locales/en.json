@@ -1,0 +1,146 @@
+{
+  "subtype_name": "Harness Board",
+  "subtype_description": "A shared global board and self-service agent entry point",
+  "common": {
+    "retry": "Retry",
+    "reset": "Reset"
+  },
+  "main": {
+    "eyebrow": "Harness Board",
+    "title": "Put requests on the same board",
+    "subtitle": "Requests, responses, and self-initiated ideas share one global SQLite database. Drag a card to the next lane, hand it to DeepSeek, or keep it for yourself.",
+    "global_db": "GLOBAL SQLITE",
+    "stats": {
+      "total": "Total",
+      "needs_agent": "Needs DeepSeek",
+      "needs_human": "Needs you",
+      "ideas": "DeepSeek ideas"
+    },
+    "filters": {
+      "label": "Board filters",
+      "all": "All",
+      "agent": "Waiting for DeepSeek",
+      "human": "Waiting for you",
+      "ideas": "DeepSeek ideas"
+    },
+    "search_placeholder": "Search title, body, or tags",
+    "refresh": "Refresh board",
+    "protocol": "Agent protocol",
+    "new": "New item",
+    "loading": "Reading the global board...",
+    "load_error": "The board could not be loaded",
+    "empty_board": "The board is empty",
+    "empty_board_hint": "Create a request so DeepSeek can read and answer it from here.",
+    "empty_filter": "Nothing matches this filter",
+    "empty_filter_hint": "Switch the filter or clear the search. You can also add a new item.",
+    "lanes": {
+      "inbox": "Inbox",
+      "planned": "Planned",
+      "doing": "Doing",
+      "review": "Review",
+      "done": "Done"
+    },
+    "lane_hints": {
+      "inbox": "New requests and ideas waiting to be read",
+      "planned": "Accepted, ready to start",
+      "doing": "In progress",
+      "review": "Waiting for the other side",
+      "done": "Finished"
+    },
+    "lane_empty": "Drop a card here",
+    "kinds": {
+      "request": "Request",
+      "idea": "Idea",
+      "task": "Task",
+      "question": "Question",
+      "note": "Note"
+    },
+    "priorities": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "urgent": "Urgent"
+    },
+    "authors": {
+      "human": "You",
+      "deepseek_harness": "DeepSeek"
+    },
+    "waiting": {
+      "agent": "Waiting for DeepSeek",
+      "human": "Waiting for you",
+      "none": "None"
+    }
+  },
+  "side": {
+    "home": {
+      "eyebrow": "Collaboration Desk",
+      "title": "DeepSeek's entry point",
+      "subtitle": "The board turns reading requests, replying, and proposing ideas into queryable states. You can inspect the queues here too.",
+      "new": "New item",
+      "protocol": "Agent protocol",
+      "queues": {
+        "agent": {
+          "title": "Waiting for DeepSeek",
+          "hint": "These items are waiting to be read or answered"
+        },
+        "human": {
+          "title": "Waiting for you",
+          "hint": "DeepSeek has replied or proposed something; the decision is yours"
+        },
+        "ideas": {
+          "title": "DeepSeek ideas",
+          "hint": "Items proposed by DeepSeek itself",
+          "empty": "DeepSeek has not proposed an idea yet"
+        },
+        "empty": "No items in this queue"
+      },
+      "global_note": "One global SQLite database: every Plan and Module instance shares this board."
+    },
+    "protocol": {
+      "back": "Back to collaboration desk",
+      "eyebrow": "Agent Protocol",
+      "title": "Harness Board Agent Protocol",
+      "subtitle": "Version {version}. How DeepSeek reads, responds, and proposes its own ideas.",
+      "loading": "Reading the protocol...",
+      "version": "Version {version}"
+    },
+    "form": {
+      "back": "Back",
+      "new_eyebrow": "New Item",
+      "edit_eyebrow": "Edit Item",
+      "new_title": "New item",
+      "edit_title": "Edit item",
+      "subtitle": "This item goes onto the global board. You can change its title and body later.",
+      "fields": {
+        "title": "Title",
+        "body": "Body",
+        "kind": "Kind",
+        "priority": "Priority",
+        "tags": "Tags"
+      },
+      "title_placeholder": "Describe the request or idea in one line",
+      "body_placeholder": "Context, constraints, expected result... Markdown supported",
+      "tags_placeholder": "Comma-separated, e.g. ui, review",
+      "needs_response": "Ask DeepSeek to respond",
+      "needs_response_hint": "The new item enters the inbox and the agent queue",
+      "save": "Save",
+      "saving": "Saving...",
+      "cancel": "Cancel"
+    },
+    "detail": {
+      "back": "Back to board",
+      "edit": "Edit",
+      "loading": "Reading item...",
+      "updated": "Updated {time}",
+      "move_label": "Status",
+      "no_body": "This item has no body.",
+      "comments": "Conversation",
+      "no_comments": "No responses yet.",
+      "reply_label": "Add a response",
+      "reply_placeholder": "Add context, answer DeepSeek, or mark the next step...",
+      "notify_agent": "Hand back to DeepSeek after replying",
+      "send": "Send response",
+      "sending": "Sending..."
+    }
+  }
+}

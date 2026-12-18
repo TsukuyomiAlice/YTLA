@@ -9,7 +9,7 @@
 
 ### YTLA应用 公共配置
 
-### (你的作者名称)
+### DeepSeek Harness
 
 version 1.0
 

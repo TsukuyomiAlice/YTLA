@@ -117,7 +117,7 @@ def module_router(data, mode, module_id=0):
                           'fund_info', 'fund_transaction',
                           'data_miner', 'data_manager',
                           'eight_characters', 'plum_yi', 'xiao_liu_ren',
-                          'harness_guide']
+                          'harness_guide', 'harness_board']
         if data['module_sub_type'] not in valid_subtypes:
             return {'success': False, 'error': f'无效模组类型: {data["module_sub_type"]}'}
 

@@ -1,0 +1,211 @@
+# Harness Board Agent Protocol
+
+## 1. 这是什么
+
+Harness Board 是一个全局看板，用来让人和 DeepSeek 共享需求、回应和想法。
+
+它只有一个全局 SQLite 数据库，不按 Plan 或 Module 实例拆分：
+
+```text
+{DATA_SOURCE_PATH}/deepseek_harness/harness_board/harness_board.db
+```
+
+在默认配置下是：
+
+```text
+D:\YTLA_DATA\ytla_plan\deepseek_harness\harness_board\harness_board.db
+```
+
+因此，无论在哪个 Plan 打开这个 Module，看到的都是同一块看板。不要为每个 Plan 或每个 Module 实例设计新数据库。
+
+## 2. 谁在做事
+
+- `human`：用户或人类协作者。
+- `deepseek_harness`：DeepSeek 自己。
+
+条目有五种类型：
+
+```text
+request   需求
+idea      想法
+task      任务
+question  问题
+note      备注
+```
+
+状态就是看板的列：
+
+```text
+inbox     收件箱，等待 DeepSeek 读取
+planned   已规划
+doing     进行中
+review    待确认
+done      已完成
+```
+
+`waiting_on` 表示下一步应该谁行动：
+
+```text
+agent    等待 DeepSeek
+human    等待人类确认
+none     不在等待队列中
+```
+
+## 3. 来自人类的正常流程
+
+1. 人类新建条目，通常是 `request` 或 `idea`，进入 `inbox`，`waiting_on=agent`。
+2. DeepSeek 读取 `needs_response`，补充理解或开始执行。
+3. DeepSeek 写回 `respond`，默认把条目移到 `review`，`waiting_on=human`。
+4. 人类确认后，把条目移到 `planned` 或 `done`。
+5. 人类补充评论并勾选“交给 DeepSeek 继续处理”时，条目重新进入 `waiting_on=agent`。
+
+状态切换时，等待方默认如下：
+
+```text
+inbox   -> agent
+planned -> none
+doing   -> none
+review  -> human
+done    -> none
+```
+
+## 4. DeepSeek 的队列
+
+读取完整简报：
+
+```http
+GET /harness_board/agent/brief
+```
+
+简报里有：
+
+- `needs_response`：正在等待 DeepSeek 的条目，带评论；
+- `awaiting_human`：等待人类确认的条目；
+- `my_ideas`：自己提出过的想法；
+- `summary`：看板统计；
+- `protocol_version`：协议版本。
+
+对应的本地 CLI（以下命令均从仓库根目录执行）：
+
+```text
+python ytla_plan/features/deepseek_harness/modules/harness_board/script/scriptHarnessBoardAgent.py brief
+```
+
+简报不是待办清单本身，它是自服务入口。DeepSeek 可以在每次接手相关任务时先读取它，再决定是否需要行动。
+
+## 5. 回应需求
+
+```http
+POST /harness_board/agent/respond
+Content-Type: application/json
+
+{
+  "item_id": 12,
+  "message": "我已经读过了。这里需要先确定数据范围，我建议按全局看板处理。",
+  "status": "review"
+}
+```
+
+`status` 可以省略，默认是 `review`。回应会：
+
+- 添加一条 `author=deepseek_harness` 的评论；
+- 把条目移动到目标状态；
+- 按状态设置 `waiting_on`。
+
+CLI：
+
+```text
+python ytla_plan/features/deepseek_harness/modules/harness_board/script/scriptHarnessBoardAgent.py respond --id 12 --message "已经读过，建议按全局看板处理。"
+```
+
+如果只是补充信息、暂时不能决定：
+
+- 说明你做了什么、还缺什么；
+- 用 `status=review` 等待人类确认；
+- 不要假装已经完成。
+
+## 6. 提出自己的想法
+
+这是协议里专门为 DeepSeek 保留的入口：
+
+```http
+POST /harness_board/agent/idea
+Content-Type: application/json
+
+{
+  "title": "给看板加一个每周回顾视图",
+  "body": "当前看板都停留在卡片上，缺少按周聚合的视角。可以先做只读周报，再决定是否落库。",
+  "priority": "medium",
+  "tags": "self-idea,review"
+}
+```
+
+它固定会创建：
+
+```text
+kind = idea
+author = deepseek_harness
+status = review
+waiting_on = human
+```
+
+CLI：
+
+```text
+python ytla_plan/features/deepseek_harness/modules/harness_board/script/scriptHarnessBoardAgent.py idea --title "给看板加一个每周回顾视图" --body "先做只读周报，再决定是否落库。" --priority medium --tags "self-idea,review"
+```
+
+提出想法时不覆盖人类已经创建的条目。想法和人类需求使用同一块看板，但作者字段必须保持真实。
+
+## 7. 读取和移动
+
+查看单条：
+
+```http
+GET /harness_board/items/12
+```
+
+移动：
+
+```http
+POST /harness_board/items/12/move
+Content-Type: application/json
+
+{ "status": "planned" }
+```
+
+CLI：
+
+```text
+python ytla_plan/features/deepseek_harness/modules/harness_board/script/scriptHarnessBoardAgent.py show --id 12
+python ytla_plan/features/deepseek_harness/modules/harness_board/script/scriptHarnessBoardAgent.py move --id 12 --status planned
+```
+
+## 8. DeepSeek 每次接手时的最小流程
+
+1. 读 `brief`，确认 `protocol_version`；
+2. 优先看 `needs_response`，按优先级和等待时间处理；
+3. 处理完写入 `respond`，除非已经能确定完成；
+4. 如果发现问题之外的机会，用 `idea` 记录一个独立想法；
+5. 在最终回复里说明读了什么、回答了什么、还有什么等人类确认。
+
+## 9. 边界
+
+- 这是本地、无认证的看板。不要暴露到公网。
+- 一个项目只使用一个全局数据库文件。
+- 不要用 `human` 身份创建自己的回应。
+- 不要在没有证据时把条目移入 `done`。
+- 不要覆盖人类对标题、正文或状态的修改；需要变更时先在评论里说明。
+
+## 10. 设计取舍
+
+选择 SQLite 而不是 JSON：
+
+- 条目、评论和状态流有明确关系，SQLite 更适合多步更新和查询；
+- 一个文件仍然满足“全局 feature 模式”；
+- 后续增加筛选、归档、周报时不需要重写整个文件。
+
+不按 Plan 拆分：
+
+- 看板是跨计划的需求与想法入口；
+- 如果按 Plan/module 拆分，就会再次出现多组数据库和找不到需求的问题。
