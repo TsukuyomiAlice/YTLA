@@ -1,5 +1,6 @@
 <template>
   <div class="board-page">
+    <ReturnToPlanDashboardButton />
     <header class="hero">
       <div class="hero__copy">
         <p class="hero__eyebrow">
@@ -212,6 +213,7 @@ import type {
   BoardStatus,
 } from '@/features/deepseek_harness/modules/harness_board/definitions/harnessBoardTypes.ts'
 import { formatBoardTime, parseBoardTags } from '@/features/deepseek_harness/modules/harness_board/utils/boardFormat.ts'
+import ReturnToPlanDashboardButton from '@/features/planManage/modules/_type/ui/ReturnToPlanDashboardButton.vue'
 
 const store = useHarnessBoardStore()
 

@@ -42,3 +42,4 @@ src/features/deepseek_harness/
 - 加入指南阅读器与规划器
 - 加入 Harness Board 看板与 Agent 入口
 - 加入 Harness Memory 记忆交接
+- 三个 Module 的 Main 页面接入主导航的 ReturnToPlanDashboardButton

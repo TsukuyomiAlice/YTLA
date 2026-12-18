@@ -74,3 +74,4 @@ deepseek_harness/
 - 加入 Markdown 知识库、读取接口和 feature 规划器
 - 新增 `harness_board` 全局看板与 Agent 自服务协议
 - 新增 `harness_memory` 跨会话记忆交接与历史快照
+- 三个 Module 的 Main 页面接入 planManage 统一的返回 Dashboard 按钮

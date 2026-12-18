@@ -1,5 +1,6 @@
 <template>
   <div class="memory-main">
+    <ReturnToPlanDashboardButton />
     <header class="memory-hero">
       <div class="memory-hero__copy">
         <p class="memory-hero__eyebrow">{{ $t('deepseek_harness.modules.harness_memory.main.eyebrow') }}</p>
@@ -90,6 +91,7 @@ import { useI18n } from 'vue-i18n'
 import { useHarnessMemoryStore } from '@/features/deepseek_harness/modules/harness_memory/stores/harnessMemoryStore.ts'
 import { formatMemoryTime } from '@/features/deepseek_harness/modules/harness_memory/utils/memoryFormat.ts'
 import MarkdownView from '@/features/deepseek_harness/modules/harness_guide/components/MarkdownView.vue'
+import ReturnToPlanDashboardButton from '@/features/planManage/modules/_type/ui/ReturnToPlanDashboardButton.vue'
 
 const store = useHarnessMemoryStore()
 const { t } = useI18n()
