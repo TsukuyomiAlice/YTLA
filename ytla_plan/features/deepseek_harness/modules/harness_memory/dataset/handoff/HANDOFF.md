@@ -55,10 +55,10 @@ D:\YTLA_DATA\ytla_plan\deepseek_harness\harness_board\harness_board.db
 
 ## Open loops
 
-- Board #2: user asked whether DeepSeek / DeepSeek Harness should exist as a visible entity and proposed a chubby-fish whale-girl (Q版鲸鱼娘). A full design reply was posted. This line is **paused by the user** until the user returns to it. Do not start implementation.
+- Board #2: user asked whether DeepSeek / DeepSeek Harness should exist as a visible entity and proposed a chubby-fish whale-girl (Q版鲸鱼娘). A full design reply was posted. The card is in `planned`, but this line is **paused by the user** until the user returns to it. Do not start implementation.
   - Open questions from the reply: global always-on or only inside Harness; 2D DOM/SVG or Live2D/3D; whether character assets exist.
-- Board #3: memory transfer request. Implemented by `harness_memory` and delivered; the card is in `review` / `waiting_on=human`.
-- Board #4: add a Return to Dashboard button to every DeepSeek Harness module. Implemented with the shared `ReturnToPlanDashboardButton`; the card should be in `review` / `waiting_on=human`.
+- Board #3: memory transfer request. Implemented by `harness_memory`, delivered, and now marked `done` by the user.
+- Board #4: add a Return to Dashboard button to every DeepSeek Harness module. Implemented with the shared `ReturnToPlanDashboardButton`; the card is in `review` / `waiting_on=human`.
 - The global Harness Memory module writes its handoff into the source tree. Memory updates are ordinary working-tree changes and may need a commit.
 
 ## Next steps
