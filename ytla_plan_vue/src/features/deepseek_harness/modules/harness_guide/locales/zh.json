@@ -1,0 +1,66 @@
+{
+  "subtype_name": "Harness 指南",
+  "subtype_description": "阅读 YTLA 施工手册，规划新的 feature 线",
+  "common": {
+    "reset": "重置",
+    "retry": "重试"
+  },
+  "markdown": {
+    "copy_code": "复制代码",
+    "copied": "已复制",
+    "copy_failed": "复制失败，请手动选择文本"
+  },
+  "main": {
+    "eyebrow": "DeepSeek Harness",
+    "title": "把新功能接进框架",
+    "subtitle": "一套面向 YTLA 的 feature 施工手册：从命名、脚手架、注册到前后端纵切和验收。",
+    "documents": "文档",
+    "categories": "分类",
+    "library": "知识库",
+    "refresh": "重新加载知识库",
+    "search_placeholder": "搜索标题、摘要或分类",
+    "loading": "加载文档目录...",
+    "empty_search": "没有匹配的文档",
+    "minutes": "约 {count} 分钟",
+    "document_loading": "正在读取 Markdown...",
+    "select_document": "选择左侧一篇文档开始阅读"
+  },
+  "planner": {
+    "eyebrow": "Feature Planner",
+    "title": "把想法变成脚手架计划",
+    "subtitle": "填写命名和生成选项，得到可复制的 scaffold 请求、路径、注册步骤与 PRD 骨架。这里只生成计划，不会直接执行。",
+    "example": "填入示例",
+    "only_plan": "只做规划，不写文件，也不自动添加 Module",
+    "naming_title": "命名",
+    "naming_hint": "feature 和 subtype 会进入目录、注册表和 API。先全局查重，再命名。",
+    "naming_rule": "小写字母、数字、下划线；必须以小写字母开头，最长 48 个字符。",
+    "unique_hint": "module_sub_type 是全局键，必须在所有 feature 中唯一。",
+    "generate_backend": "生成后端",
+    "generate_frontend": "生成前端",
+    "need_card": "同时规划 Card",
+    "fields": {
+      "feature_name": "Feature 名",
+      "feature_display_name": "Feature 显示名",
+      "module_subtype": "Module subtype",
+      "module_display_name": "Module 显示名",
+      "card_subtype": "Card subtype",
+      "card_display_name": "Card 显示名"
+    },
+    "generate": "生成计划",
+    "generating": "生成中...",
+    "ready": "名称可用",
+    "not_ready": "当前计划有冲突",
+    "ready_hint": "下一步复制 scaffold 请求，确认后再手动执行。",
+    "not_ready_hint": "先解决冲突再执行生成。当前计划仍然可以复制用于检查。",
+    "conflicts": "冲突",
+    "warnings": "提醒",
+    "scaffold_requests": "Scaffold 请求",
+    "paths": "预计路径",
+    "registration": "注册与接线",
+    "prd": "PRD 骨架",
+    "checklist": "验收检查",
+    "copy": "复制",
+    "copied": "已复制",
+    "copy_failed": "复制失败，请手动选择文本"
+  }
+}
