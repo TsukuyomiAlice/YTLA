@@ -9,7 +9,7 @@
 
 ### YTLA应用
 
-### (你的作者名称)
+### DeepSeek Harness
 
 version 1.0
 

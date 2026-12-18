@@ -9,7 +9,7 @@
 
 ### YTLA Application General Profile
 
-### (Your Author Name)
+### DeepSeek Harness
 
 version 1.0
 

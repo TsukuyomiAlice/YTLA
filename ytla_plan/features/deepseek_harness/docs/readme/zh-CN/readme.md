@@ -6,9 +6,9 @@
 
 # deepseek_harness
 
-### DeepSeek Harness
+### YTLA 应用
 
-### Tsukuyomi Alice
+### DeepSeek Harness
 
 version 1.0
 
@@ -18,9 +18,11 @@ version 1.0
 
 ## 概念
 
-DeepSeek Harness 是 YTLA 里用于保存工程方法和脚手架规划的 feature。当前包含一个 `harness_guide` Module。
+DeepSeek Harness 是 YTLA 里用于保存工程方法、脚手架规划和人机协作经验的 feature。当前包含：
 
-这个 feature 不依赖新的数据库表。文档存于 Module 内的 Markdown 文件，规划器只组合现有脚手架契约和路径检查。
+- `harness_guide`：文档知识库与 feature 规划器；
+- `harness_board`：全局 SQLite Kanban 与 Agent 自服务入口；
+- `harness_memory`：跨 DSH 会话的 `HANDOFF.md`、历史快照与记忆协议。
 
 ## 应用包目录
 
@@ -28,12 +30,27 @@ DeepSeek Harness 是 YTLA 里用于保存工程方法和脚手架规划的 featu
 features/deepseek_harness/
 ├─ modules/
 │  ├─ _type/
-│  └─ harness_guide/
+│  ├─ harness_guide/
+│  ├─ harness_board/
+│  └─ harness_memory/
 └─ docs/
 ```
+
+## 数据边界
+
+`harness_board` 只有一组全局 feature 数据库，所有 Plan 和 Module 实例共用：
+
+```text
+{DATA_SOURCE_PATH}/deepseek_harness/harness_board/harness_board.db
+```
+
+`harness_memory` 使用 Markdown 文件，不依赖数据库；当前交接与历史快照位于 `modules/harness_memory/dataset/handoff/`。
 
 ## 变更记录
 
 ### 2026-12-18
 - 新建 feature
 - 加入 harness_guide Module
+- 加入 harness_board Module
+- 加入 harness_memory Module
+- 三个 Module 的 Main 页面接入 planManage 统一的返回 Dashboard 按钮

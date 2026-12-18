@@ -8,7 +8,7 @@ YTLA 的扩展能力不靠一个巨大的配置文件，而靠多组约定同时
 - **Module**：完整应用，挂在某个 Plan 里，有实例和实例 ID；
 - **Card**：全局侧边栏工具，不隶属 Plan。
 
-因此，`deepseek_harness` 是 feature，`harness_guide` 是它下面的 Module。文档阅读器是这个 Module 的主要页面，右侧规划器是同一 Module 内的辅助交互。
+因此，`deepseek_harness` 是 feature，`harness_guide` 是它下面的一个 Module。文档阅读器是这个 Module 的主要页面，右侧规划器是同一 Module 内的辅助交互。同一个 feature 里还有独立的 `harness_board` Module。
 
 一个 feature 可以有多个 Module，也可以有 Card；一个 Module 可以出现在多个 Plan 中，每次添加产生一个新的 `module_id`。同类型 Module 的多个实例应当能保持数据隔离。
 
@@ -106,6 +106,24 @@ locale 文件名
 - 按 Plan + Module 实例隔离：`execute_cursor_plan_module(plan_id, module_id, ...)`。
 
 前端通过 `useModuleProcessStore()` 取得当前的 `belongPlanId` 和 `moduleId`。后端要用它们做归属校验，不能只看 ID 是否存在。
+
+如果业务明确要求“所有 Plan 和 Module 实例共用一份数据”，可以使用全局 feature 模式：在目标 Module 的 `utils/config_database_sqlite.py` 中声明一个逻辑库名与文件名，例如：
+
+```python
+db_files = {
+    "deepseek_harness_board": "harness_board.db"
+}
+```
+
+它只会加载一个全局 SQLite 文件：
+
+```text
+{DATA_SOURCE_PATH}/deepseek_harness/harness_board/harness_board.db
+```
+
+这种模式下不要设计 `plan_id`/`module_id` 字段，也不要把每个 Plan 的数据拆到不同数据库。它适合全局收件箱、协作看板、跨 Plan 配置；不适合需要实例隔离的用户数据。
+
+`harness_board` 就是这种模式的参考实现。
 
 ## 结论
 

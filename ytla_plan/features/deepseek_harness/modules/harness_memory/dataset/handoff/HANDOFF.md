@@ -1,0 +1,118 @@
+# DeepSeek Harness Handoff
+
+Last updated: 2026-12-18 (Asia/Shanghai)
+Maintainer: DeepSeek Harness
+Branch: `feature/deepseek_harness`
+Remote: `origin/feature/deepseek_harness`
+
+This is the first read for a new DSH session. It is a compressed handoff, not a chat log. Details live in Git, Harness Board, and Harness Guide.
+
+Branch commits: `58f6be3` (guide), `b9379d7` (board), `63c5b4b` (board CLI `--id`), `ef09ecf` (cross-session memory). The return-to-dashboard button commit follows `ef09ecf`.
+
+## Read order
+
+DSH automatically loads the project-level `AGENTS.md`. That file points new sessions here before any planning or editing.
+
+1. This `HANDOFF.md`.
+2. `MEMORY_PROTOCOL.md` (how to update this file).
+3. Harness Board Agent Brief.
+4. `git status` and the last few commits.
+5. Source, Harness Guide, or Board comments only as needed.
+
+## Current state
+
+The `deepseek_harness` feature now has three Modules:
+
+- `harness_guide`: Markdown knowledge base and feature scaffold planner.
+- `harness_board`: global SQLite Kanban and the DeepSeek self-service board protocol.
+- `harness_memory`: this Markdown handoff, plus API/UI and automatic history snapshots.
+
+The board uses one global SQLite database, independent of Plan and Module instances:
+
+```text
+D:\YTLA_DATA\ytla_plan\deepseek_harness\harness_board\harness_board.db
+```
+
+## Completed
+
+- Created the feature and `harness_guide`, including 7 Markdown guide documents and `POST /harness_guide/plan`.
+- Created `harness_board` with five lanes, comments, drag-and-drop UI, agent/self-service APIs, local CLI, and `agent_protocol.md`.
+- Seeded the first DeepSeek-authored idea: `把看板需求接回 feature 脚手架` (board item #1). The user later closed it: **do not directly connect Harness Board to scaffold/application generation**; keep the human-only and AI-assisted creation paths separate.
+- Added the shared `ReturnToPlanDashboardButton` (from `planManage`) to the Main page of all three DeepSeek Harness modules (`harness_guide`, `harness_board`, `harness_memory`).
+- Changed feature documentation authorship to **DeepSeek Harness**. New commits use author `DeepSeek Harness <deepseek-harness@users.noreply.github.com>`.
+- Added `--id` support to the board CLI without removing the positional form.
+- Added `harness_memory` to satisfy board request #3: a persistent handoff method for cross-session context transfer.
+  - File source: `modules/harness_memory/dataset/handoff/HANDOFF.md`.
+  - Protocol: `modules/harness_memory/dataset/MEMORY_PROTOCOL.md`.
+  - API includes read/save/history/protocol; UI has a reader and editor; saving creates a history snapshot.
+  - It uses Markdown files, not another database. No Plan/Module scoping.
+  - Board protocol and Harness Guide now point new sessions to this file before reading the board.
+- Added project-root `AGENTS.md` as the DSH workspace bootstrap that makes the handoff discoverable in a brand-new conversation.
+
+## Closed decisions
+
+- Board #1 (`done`): the user explicitly rejected direct board-to-scaffold integration. Keep the human-only and AI-assisted creation paths separate. Do not revive this topic or treat the board as an input to the scaffold generator; any future dual-path design must be a new topic.
+
+## Open loops
+
+- Board #2: user asked whether DeepSeek / DeepSeek Harness should exist as a visible entity and proposed a chubby-fish whale-girl (Q版鲸鱼娘). A full design reply was posted. The card is in `planned`, but this line is **paused by the user** until the user returns to it. Do not start implementation.
+  - Open questions from the reply: global always-on or only inside Harness; 2D DOM/SVG or Live2D/3D; whether character assets exist.
+- Board #3: memory transfer request. Implemented by `harness_memory`, delivered, and now marked `done` by the user.
+- Board #4: add a Return to Dashboard button to every DeepSeek Harness module. Implemented with the shared `ReturnToPlanDashboardButton`; the card is in `review` / `waiting_on=human`.
+- The global Harness Memory module writes its handoff into the source tree. Memory updates are ordinary working-tree changes and may need a commit.
+
+## Next steps
+
+1. If the user resumes the entity discussion, reread board #2 comments before proposing code.
+2. Keep the human-only and AI-assisted creation paths separate; do not restore the rejected direct board-to-scaffold integration.
+3. At the end of every meaningful session, update this file and let the old version archive automatically.
+
+## Key paths and commands
+
+Board CLI (from repository root):
+
+```text
+python ytla_plan/features/deepseek_harness/modules/harness_board/script/scriptHarnessBoardAgent.py brief
+python ytla_plan/features/deepseek_harness/modules/harness_board/script/scriptHarnessBoardAgent.py respond --id 3 --message-file <file>
+```
+
+Memory:
+
+```text
+ytla_plan/features/deepseek_harness/modules/harness_memory/dataset/handoff/HANDOFF.md
+ytla_plan/features/deepseek_harness/modules/harness_memory/dataset/MEMORY_PROTOCOL.md
+```
+
+Memory API:
+
+```http
+GET /harness_memory/handoff
+PUT /harness_memory/handoff
+GET /harness_memory/history
+GET /harness_memory/history/<name>
+GET /harness_memory/protocol
+```
+
+Board API:
+
+```http
+GET /harness_board/agent/brief
+POST /harness_board/agent/respond
+POST /harness_board/agent/idea
+GET /harness_board/agent/protocol
+```
+
+## Testing baseline
+
+- Harness board route smoke tests passed.
+- Board CLI `brief` / `respond` / `idea` / `show` tested.
+- Adding `harness_board` to a temporary Plan succeeded.
+- Memory read/save/history/protocol and validation tested against temporary paths.
+- Adding `harness_memory` to a temporary Plan succeeded.
+- DSH loaded the project-level `AGENTS.md` as workspace instructions after it was added; that is the automatic bootstrap for the next session.
+- Frontend Vite build and `deepseek_harness` type checks passed, including the three shared Return to Dashboard button imports.
+- The full project type check still has unrelated pre-existing errors in `divination/eight_characters`.
+
+## Memory rules
+
+Follow `MEMORY_PROTOCOL.md`. Keep this file concise; do not store secrets. When a user decision is unresolved, keep it under Open loops and do not silently promote it to a completed task.

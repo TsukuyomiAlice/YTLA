@@ -6,9 +6,9 @@
 
 # deepseek_harness
 
-### DeepSeek Harness
+### YTLA 应用
 
-### Tsukuyomi Alice
+### DeepSeek Harness
 
 version 1.0
 
@@ -18,7 +18,11 @@ version 1.0
 
 ## 概念
 
-DeepSeek Harness 前端 feature。包含 `harness_guide` Module，负责展示后端 Markdown 知识与生成 feature 脚手架计划。
+DeepSeek Harness 前端 feature。包含：
+
+- `harness_guide`：文档阅读和脚手架规划；
+- `harness_board`：全局 Kanban、协作台和 Agent 协议；
+- `harness_memory`：`HANDOFF.md` 阅读、编辑和历史快照。
 
 ## 应用包目录
 
@@ -26,6 +30,8 @@ DeepSeek Harness 前端 feature。包含 `harness_guide` Module，负责展示�
 src/features/deepseek_harness/
 ├─ modules/_type/
 ├─ modules/harness_guide/
+├─ modules/harness_board/
+├─ modules/harness_memory/
 └─ documents/
 ```
 
@@ -34,3 +40,6 @@ src/features/deepseek_harness/
 ### 2026-12-18
 - 新建 feature
 - 加入指南阅读器与规划器
+- 加入 Harness Board 看板与 Agent 入口
+- 加入 Harness Memory 记忆交接
+- 三个 Module 的 Main 页面接入主导航的 ReturnToPlanDashboardButton

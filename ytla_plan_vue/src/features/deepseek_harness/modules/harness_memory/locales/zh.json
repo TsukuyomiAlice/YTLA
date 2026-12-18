@@ -1,0 +1,54 @@
+{
+  "subtype_name": "记忆转移",
+  "subtype_description": "跨 DSH 会话的 HANDOFF.md、历史快照和记忆协议",
+  "common": {
+    "retry": "重试"
+  },
+  "main": {
+    "eyebrow": "Harness Memory",
+    "title": "下一次，从这里继续",
+    "subtitle": "这份 Markdown 是 DeepSeek Harness 的记忆接缝：不保存完整聊天，只留下下次继续工作所需的状态、未完成事项和关键路径。",
+    "refresh": "刷新记忆",
+    "refresh_confirm": "右侧有尚未保存的修改，刷新会覆盖这些修改。继续吗？",
+    "read_order": {
+      "title": "每次新会话先读",
+      "handoff": "当前 HANDOFF.md",
+      "protocol": "记忆协议",
+      "board": "Harness Board Agent Brief",
+      "git": "git status / 最近提交"
+    },
+    "loading": "正在读取记忆交接...",
+    "file_label": "HANDOFF.md",
+    "archive_count": "{count} 个历史快照",
+    "empty": "交接文档还没有内容。"
+  },
+  "side": {
+    "eyebrow": "Memory Editor",
+    "title": "写回下一段记忆",
+    "subtitle": "保存后现在和下一段会话都会读到。旧版本会自动留在历史快照里。",
+    "tabs": {
+      "edit": "编辑交接",
+      "protocol": "记忆协议"
+    },
+    "loading": "正在读取当前交接...",
+    "editor": {
+      "label": "HANDOFF.md 内容",
+      "placeholder": "写清现在、已完成、未完成和下一步。",
+      "save": "保存交接",
+      "saving": "保存中...",
+      "saved": "已保存",
+      "unsaved": "有未保存修改",
+      "reset": "还原修改",
+      "reset_confirm": "还原后会丢失右侧尚未保存的编辑。继续吗？",
+      "save_hint": "保存时内容若发生变化，旧版本会自动复制到 history/。"
+    },
+    "history": {
+      "title": "历史快照",
+      "hint": "每次保存产生，按 UTC 时间戳命名。",
+      "empty": "还没有历史快照。"
+    },
+    "protocol": {
+      "loading": "正在读取记忆协议..."
+    }
+  }
+}

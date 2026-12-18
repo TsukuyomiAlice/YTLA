@@ -1,0 +1,54 @@
+{
+  "subtype_name": "Harness Memory",
+  "subtype_description": "HANDOFF.md, history snapshots, and memory protocol across DSH sessions",
+  "common": {
+    "retry": "Retry"
+  },
+  "main": {
+    "eyebrow": "Harness Memory",
+    "title": "Next time, continue from here",
+    "subtitle": "This Markdown file is DeepSeek Harness's memory seam: no full chat history, only the state, open loops, and key paths needed to continue.",
+    "refresh": "Refresh memory",
+    "refresh_confirm": "The editor has unsaved changes. Refreshing will overwrite them. Continue?",
+    "read_order": {
+      "title": "Read first in every new session",
+      "handoff": "Current HANDOFF.md",
+      "protocol": "Memory protocol",
+      "board": "Harness Board agent brief",
+      "git": "git status / recent commits"
+    },
+    "loading": "Reading the memory handoff...",
+    "file_label": "HANDOFF.md",
+    "archive_count": "{count} history snapshots",
+    "empty": "The handoff has no content yet."
+  },
+  "side": {
+    "eyebrow": "Memory Editor",
+    "title": "Write the next memory",
+    "subtitle": "After saving, this session and the next one will read it. Previous versions are archived automatically.",
+    "tabs": {
+      "edit": "Edit handoff",
+      "protocol": "Memory protocol"
+    },
+    "loading": "Reading the current handoff...",
+    "editor": {
+      "label": "HANDOFF.md content",
+      "placeholder": "Write down the current state, completed work, open loops, and next step.",
+      "save": "Save handoff",
+      "saving": "Saving...",
+      "saved": "Saved",
+      "unsaved": "Unsaved changes",
+      "reset": "Reset changes",
+      "reset_confirm": "Resetting will discard the unsaved edits in the editor. Continue?",
+      "save_hint": "When the content changes, the previous version is copied into history/ automatically."
+    },
+    "history": {
+      "title": "History snapshots",
+      "hint": "Created on each save and named with a UTC timestamp.",
+      "empty": "No history snapshots yet."
+    },
+    "protocol": {
+      "loading": "Reading the memory protocol..."
+    }
+  }
+}

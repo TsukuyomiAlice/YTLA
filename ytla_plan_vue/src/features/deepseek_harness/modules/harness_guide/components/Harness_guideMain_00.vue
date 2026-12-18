@@ -1,5 +1,6 @@
 <template>
   <div class="harness-main">
+    <ReturnToPlanDashboardButton />
     <header class="hero">
       <div class="hero__copy">
         <div class="hero__eyebrow">
@@ -135,6 +136,7 @@
 import { computed, onActivated, onMounted } from 'vue'
 import { useHarnessGuideStore } from '@/features/deepseek_harness/modules/harness_guide/stores/harnessGuideStore.ts'
 import MarkdownView from '@/features/deepseek_harness/modules/harness_guide/components/MarkdownView.vue'
+import ReturnToPlanDashboardButton from '@/features/planManage/modules/_type/ui/ReturnToPlanDashboardButton.vue'
 
 const store = useHarnessGuideStore()
 

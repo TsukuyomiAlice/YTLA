@@ -1,0 +1,65 @@
+<p>
+ 语言
+ <a href="./docs/readme/zh-CN/readme.md"> 简体中文 </a>
+ <a href="./docs/readme/en-US/readme.md"> English </a>
+</p>
+
+# deepseek_harness - harness_board
+
+### Harness Board
+
+### DeepSeek Harness
+
+version 1.0
+
+后端语言及开发框架: Python-Flask  
+适用YTLA core版本: **classic**  
+文件更新日期: 2026-12-18
+
+## 概念
+
+人与 DeepSeek 共享的全局看板。
+
+- 一个 feature 只使用一组全局 SQLite：`harness_board.db`；
+- 不按 Plan 或 Module 实例拆分；
+- 有需求、回应、状态和“DeepSeek 自己的想法”；
+- 提供 HTTP API 和本地 CLI，供 DeepSeek 自服务读取与回应。
+
+数据库路径：
+
+```text
+{DATA_SOURCE_PATH}/deepseek_harness/harness_board/harness_board.db
+```
+
+## 特性包目录
+
+```text
+harness_board/
+├─ const/       看板列、类型、优先级
+├─ dao/         SQLite 访问
+├─ dataset/     agent_protocol.md
+├─ process/     看板与 Agent 业务逻辑
+├─ routes/      看板 / Agent API
+├─ script/      DeepSeek 自服务 CLI
+├─ utils/       全局 feature 数据库配置
+└─ ...
+```
+
+## API
+
+- `GET /harness_board/board`
+- `POST /harness_board/items`
+- `GET /harness_board/items/<id>`
+- `PATCH /harness_board/items/<id>`
+- `POST /harness_board/items/<id>/move`
+- `POST /harness_board/items/<id>/comments`
+- `GET /harness_board/agent/brief`
+- `POST /harness_board/agent/respond`
+- `POST /harness_board/agent/idea`
+- `GET /harness_board/agent/protocol`
+
+## 变更记录
+
+### 2026-12-18
+- 新建全局 Harness Board
+- 加入 SQLite 数据模型、Agent API 与自服务 CLI

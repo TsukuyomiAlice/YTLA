@@ -6,9 +6,9 @@
 
 # deepseek_harness
 
-### DeepSeek Harness
+### YTLA 应用
 
-### Tsukuyomi Alice
+### DeepSeek Harness
 
 version 1.0
 
@@ -18,14 +18,15 @@ version 1.0
 
 ## 概念
 
-把“如何在 YTLA 里新建一条 feature 线”的施工手册放进 YTLA 自身。
+把“如何在 YTLA 里新建一条 feature 线”的施工手册、DeepSeek 的协作看板，以及跨会话的记忆交接，放进 YTLA 自身。
 
-这个 feature 当前只有一个 Module：`harness_guide`。它做两件事：
+当前包含三个 Module：
 
-- 读取 Module 内的 Markdown 数据集，提供文档目录与正文接口；
-- 根据 feature/module/card 命名生成脚手架请求、注册步骤和 PRD 骨架。
+- `harness_guide`：Markdown 知识库、文档阅读接口、feature 脚手架规划器；
+- `harness_board`：全局 Kanban，供人投递需求、DeepSeek 回应和主动提出想法；
+- `harness_memory`：跨 DSH 会话的 `HANDOFF.md`、历史快照和记忆协议。
 
-它不执行脚手架，也不替用户添加 Module。规划结果需要开发者确认后再执行。
+DeepSeek 的自服务入口和操作约定见 [agent_protocol.md](modules/harness_board/dataset/agent_protocol.md)。新会话的记忆入口见 [HANDOFF.md](modules/harness_memory/dataset/handoff/HANDOFF.md)，仓库根目录的 `AGENTS.md` 会自动把 DSH 新会话引导到这里。
 
 ## 应用包目录
 
@@ -33,24 +34,44 @@ version 1.0
 deepseek_harness/
 ├─ modules/
 │  ├─ _type/
-│  └─ harness_guide/
-│     ├─ const/       文档清单与规划常量
-│     ├─ dataset/docs/  Markdown 知识库
-│     ├─ process/     文档读取与计划生成
-│     ├─ routes/      文档、计划 API
-│     └─ ...
+│  ├─ harness_guide/
+│  ├─ harness_board/
+│  └─ harness_memory/
 └─ docs/
 ```
 
-## API
+## 数据
 
-- `GET /harness_guide/health`
+`harness_guide` 不依赖数据库；文档来自 `dataset/docs/`。
+
+`harness_board` 使用唯一一组全局 SQLite：
+
+```text
+{DATA_SOURCE_PATH}/deepseek_harness/harness_board/harness_board.db
+```
+
+`harness_memory` 不依赖数据库；当前交接是 `modules/harness_memory/dataset/handoff/HANDOFF.md`，每次保存的旧版本自动进入同目录的 `history/`。
+
+## 主要 API
+
 - `GET /harness_guide/documents`
 - `GET /harness_guide/documents/<id>`
 - `POST /harness_guide/plan`
+- `GET /harness_board/board`
+- `GET /harness_board/agent/brief`
+- `POST /harness_board/agent/respond`
+- `POST /harness_board/agent/idea`
+- `GET /harness_board/agent/protocol`
+- `GET /harness_memory/handoff`
+- `PUT /harness_memory/handoff`
+- `GET /harness_memory/history`
+- `GET /harness_memory/protocol`
 
 ## 变更记录
 
 ### 2026-12-18
-- 新建 feature 与 `harness_guide` Module
-- 增加 Markdown 知识库、读取接口和 feature 规划器
+- 新建 feature 与 `harness_guide`
+- 加入 Markdown 知识库、读取接口和 feature 规划器
+- 新增 `harness_board` 全局看板与 Agent 自服务协议
+- 新增 `harness_memory` 跨会话记忆交接与历史快照
+- 三个 Module 的 Main 页面接入 planManage 统一的返回 Dashboard 按钮
