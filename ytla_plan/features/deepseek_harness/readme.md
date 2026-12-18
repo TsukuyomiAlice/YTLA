@@ -18,14 +18,15 @@ version 1.0
 
 ## 概念
 
-把“如何在 YTLA 里新建一条 feature 线”的施工手册，以及 DeepSeek 自己的协作看板，放进 YTLA 自身。
+把“如何在 YTLA 里新建一条 feature 线”的施工手册、DeepSeek 的协作看板，以及跨会话的记忆交接，放进 YTLA 自身。
 
-当前包含两个 Module：
+当前包含三个 Module：
 
 - `harness_guide`：Markdown 知识库、文档阅读接口、feature 脚手架规划器；
-- `harness_board`：全局 Kanban，供人投递需求、DeepSeek 回应和主动提出想法。
+- `harness_board`：全局 Kanban，供人投递需求、DeepSeek 回应和主动提出想法；
+- `harness_memory`：跨 DSH 会话的 `HANDOFF.md`、历史快照和记忆协议。
 
-DeepSeek 的自服务入口和操作约定见 [agent_protocol.md](modules/harness_board/dataset/agent_protocol.md)。
+DeepSeek 的自服务入口和操作约定见 [agent_protocol.md](modules/harness_board/dataset/agent_protocol.md)。新会话的记忆入口见 [HANDOFF.md](modules/harness_memory/dataset/handoff/HANDOFF.md)，仓库根目录的 `AGENTS.md` 会自动把 DSH 新会话引导到这里。
 
 ## 应用包目录
 
@@ -34,7 +35,8 @@ deepseek_harness/
 ├─ modules/
 │  ├─ _type/
 │  ├─ harness_guide/
-│  └─ harness_board/
+│  ├─ harness_board/
+│  └─ harness_memory/
 └─ docs/
 ```
 
@@ -48,6 +50,8 @@ deepseek_harness/
 {DATA_SOURCE_PATH}/deepseek_harness/harness_board/harness_board.db
 ```
 
+`harness_memory` 不依赖数据库；当前交接是 `modules/harness_memory/dataset/handoff/HANDOFF.md`，每次保存的旧版本自动进入同目录的 `history/`。
+
 ## 主要 API
 
 - `GET /harness_guide/documents`
@@ -58,6 +62,10 @@ deepseek_harness/
 - `POST /harness_board/agent/respond`
 - `POST /harness_board/agent/idea`
 - `GET /harness_board/agent/protocol`
+- `GET /harness_memory/handoff`
+- `PUT /harness_memory/handoff`
+- `GET /harness_memory/history`
+- `GET /harness_memory/protocol`
 
 ## 变更记录
 
@@ -65,3 +73,4 @@ deepseek_harness/
 - 新建 feature 与 `harness_guide`
 - 加入 Markdown 知识库、读取接口和 feature 规划器
 - 新增 `harness_board` 全局看板与 Agent 自服务协议
+- 新增 `harness_memory` 跨会话记忆交接与历史快照

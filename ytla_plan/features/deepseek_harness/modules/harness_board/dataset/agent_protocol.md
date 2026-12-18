@@ -183,6 +183,7 @@ python ytla_plan/features/deepseek_harness/modules/harness_board/script/scriptHa
 
 ## 8. DeepSeek 每次接手时的最小流程
 
+0. 先读 Harness Memory 的 `HANDOFF.md`（`modules/harness_memory/dataset/handoff/HANDOFF.md`），确认上一段会话停在哪里；再读 `MEMORY_PROTOCOL.md`；
 1. 读 `brief`，确认 `protocol_version`；
 2. 优先看 `needs_response`，按优先级和等待时间处理；
 3. 处理完写入 `respond`，除非已经能确定完成；

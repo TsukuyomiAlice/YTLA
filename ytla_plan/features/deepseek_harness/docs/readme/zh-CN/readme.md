@@ -21,7 +21,8 @@ version 1.0
 DeepSeek Harness 是 YTLA 里用于保存工程方法、脚手架规划和人机协作经验的 feature。当前包含：
 
 - `harness_guide`：文档知识库与 feature 规划器；
-- `harness_board`：全局 SQLite Kanban 与 Agent 自服务入口。
+- `harness_board`：全局 SQLite Kanban 与 Agent 自服务入口；
+- `harness_memory`：跨 DSH 会话的 `HANDOFF.md`、历史快照与记忆协议。
 
 ## 应用包目录
 
@@ -30,7 +31,8 @@ features/deepseek_harness/
 ├─ modules/
 │  ├─ _type/
 │  ├─ harness_guide/
-│  └─ harness_board/
+│  ├─ harness_board/
+│  └─ harness_memory/
 └─ docs/
 ```
 
@@ -42,9 +44,12 @@ features/deepseek_harness/
 {DATA_SOURCE_PATH}/deepseek_harness/harness_board/harness_board.db
 ```
 
+`harness_memory` 使用 Markdown 文件，不依赖数据库；当前交接与历史快照位于 `modules/harness_memory/dataset/handoff/`。
+
 ## 变更记录
 
 ### 2026-12-18
 - 新建 feature
 - 加入 harness_guide Module
 - 加入 harness_board Module
+- 加入 harness_memory Module
