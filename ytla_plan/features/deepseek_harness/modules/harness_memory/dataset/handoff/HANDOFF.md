@@ -2,12 +2,12 @@
 
 Last updated: 2026-12-19 (Asia/Shanghai)
 Maintainer: DeepSeek Harness
-Branch: `feature/deepseek_harness` (idea_incubator changes are uncommitted in the working tree)
+Branch: `feature/deepseek_harness` (synced with origin; HEAD `28faf3d` idea_incubator; this HANDOFF update is uncommitted in the working tree)
 Remote: `origin/feature/deepseek_harness`
 
 This is the first read for a new DSH session. It is a compressed handoff, not a chat log. Details live in Git, Harness Board, and Harness Guide.
 
-Branch commits: `58f6be3` (guide), `b9379d7` (board), `63c5b4b` (board CLI `--id`), `ef09ecf` (cross-session memory), `4b86994` (dashboard buttons), `561ea49` (handoff sync), `d779c4a` (backend start via venv), `e58d3ee` (board watcher), `10eb622` + `5e53bd5` (DSH_lab frontend/backend + whitelist), `5a707f3` (watcher daily ideas), `215660b` + `10c391e` (Board #7 subtype auto-discovery and language type rename). Use `git log` for the latest commit.
+Branch commits: `58f6be3` (guide), `b9379d7` (board), `63c5b4b` (board CLI `--id`), `ef09ecf` (cross-session memory), `4b86994` (dashboard buttons), `561ea49` (handoff sync), `d779c4a` (backend start via venv), `e58d3ee` (board watcher), `10eb622` + `5e53bd5` (DSH_lab frontend/backend + whitelist), `5a707f3` (watcher daily ideas), `215660b` + `10c391e` (Board #7 subtype auto-discovery and language type rename), `28faf3d` (idea_incubator). Use `git log` for the latest commit.
 
 ## Read order
 
@@ -33,7 +33,7 @@ A separate feature `dsh_lab` (display name **DSH_lab**) exists as DeepSeek Harne
 - Backend: `ytla_plan/features/dsh_lab/`; frontend: `ytla_plan_vue/src/features/dsh_lab/`.
 - Internal type name is `dsh_lab`; UI display name is `DSH_lab`.
 - First module: `lab_notes` (实验笔记), DSH's global lab notebook.
-- Second module: `idea_incubator` (点子孵化器), global tracker for daily ideas: category, status, linked board card, target feature, notes, timestamps.
+- Second module: `idea_incubator` (点子孵化器), global tracker for daily ideas: category, status, linked board card, target feature, notes, timestamps. Committed by the human in `28faf3d` and added to Plan DSH Lab (`plan_id=3`).
 - Historically required a `valid_subtypes` exception; after Board #7 (`valid_subtypes` removed) it is enabled via `utils/settings.ini` discovery instead.
 - Committed by the human in `10eb622` and `5e53bd5` (the second commit added the missing backend).
 
@@ -77,7 +77,7 @@ The Watcher (`scriptHarnessBoardWatcher.py`) now also runs a **daily idea phase*
 - Verified DSH_lab backend/frontend and committed by the human (`10eb622`, `5e53bd5`).
 - Implemented and tested the Watcher daily idea phase on 2026-12-19 (script + protocols + readmes). Unit simulation covered pre-09:00 skip, 3-idea creation/header/tags, same-day skip, next-day quota reset, failure/cooldown, partial creation/remaining-quota retry, over-quota rejection, and dry-run; `--once --dry-run` CLI wiring also passed. Updated this handoff via the memory API.
 - Implemented Board #7 subtype auto-discovery and composite-key refactor (2026-12-19, committed by human in `215660b` + `10c391e`): backend discovery + settings.ini inventory + scaffold generator + blueprint renames + frontend composite keys + docs. New unit tests pass (20 discovery/router/card tests + 3 scaffold settings tests); all 19 route blueprints register cleanly; frontend module data check passes for all 54 composite registry keys; `vue-tsc --noEmit -p tsconfig.app.json --incremental false` shows only pre-existing `divination/eight_characters` errors.
-- Implemented `dsh_lab` `idea_incubator` (点子孵化器) end to end (2026-12-19, uncommitted working tree):
+- Implemented `dsh_lab` `idea_incubator` (点子孵化器) end to end (2026-12-19, committed by human in `28faf3d`):
   - Backend `/dsh_lab/idea_incubator`: `health`, list/create `ideas`, get/patch/delete `ideas/<id>`; global SQLite `{DATA_SOURCE_PATH}/dsh_lab/idea_incubator/idea_incubator.db`, table `DSH_LAB_IDEA_INCUBATOR`; categories `framework/collaboration/feature`, statuses `proposed/incubating/promoted/archived`; unified 400/404 responses; enabled via `utils/settings.ini` (no core change, `valid_subtypes` stays removed).
   - Frontend Main (stats, status/category filters, search, refresh, idea cards) and Sub (home, create/edit, detail, status transitions, delete confirm), plus avatar, zh/en locales, registries, flow manager, services/store, and readmes.
   - Verified with temp data path: CRUD, defaults, validation 400s, 404s, global DB path, `db_files` config loading, and adding the module to a temporary Plan; `vue-tsc --noEmit -p tsconfig.app.json --incremental false` shows only pre-existing `eight_characters` errors (none in `dsh_lab`). `lab_notes` untouched.
@@ -88,11 +88,15 @@ The Watcher (`scriptHarnessBoardWatcher.py`) now also runs a **daily idea phase*
 - Board #6 design decisions confirmed by human: internal names use lowercase `dsh_lab` while display name is `DSH_lab`; use scaffold; DSH designs its own Modules/Cards; allow appending new Module subtypes to the core `valid_subtypes` whitelist as the single core touchpoint.
 - Board #6 daily idea rules (2026-12-19): max 3 ideas per day total; DSH chooses the trigger mechanism and creates idea entries independently; the entry tells the human when it is immediately implementable; categories are framework (present plan first), collaboration, and feature (prototype in `dsh_lab` first). Implemented as the watcher's Asia/Shanghai 09:00 daily idea phase.
 - Board #7 (2026-12-19): module/card subtype AVAILABILITY lives in backend `utils/settings.ini` (`[settings] AVAILABILITY=TRUE/FALSE`); module discovery scans only backend `features/*/modules`; `_type` never addable; old frontend-only subtypes are intentionally no longer addable; add_module page filtering postponed; frontend registry/flow/panel use `(module_type, module_sub_type)` composite keys; Blueprints use `{type}_{subtype}`; scaffold generates settings.ini and syncs `_type`; card add/display is not restricted by AVAILABILITY this phase.
+- Board #8 permissions (2026-12-19, human comments 42/44; long-term until human explicitly changes them):
+  - DSH may freely operate inside Plan **DSH Lab** (`plan_id=3`): add/use/toggle/soft-delete modules and edit/move groups via planManage APIs (e.g. `/add_module`, `/update_module/<module_id>`, `/delete_module/<module_id>`, `/update_plan/<plan_id>/module_groups`), subject to subtype discovery `AVAILABILITY=TRUE`.
+  - DSH may commit/push content generated or changed under `ytla_plan/features/dsh_lab/` and `ytla_plan_vue/src/features/dsh_lab/` directly to GitHub, staging paths precisely and never mixing `ytla_ai/deepseek/api_key.py`, `.idea/`, `acl-repair/`, or other unrelated files. `HANDOFF.md` is DSH's memory and commits together with dsh_lab changes.
+  - Note: the watcher execution-phase prompt still instructs not to commit/push during automatic runs; follow the active prompt unless the human confirms updating it.
 
 ## Open loops
 
 - **Restart the watcher** (`start_harness_watcher.bat`) so the updated code takes effect. The currently running process still has the old code. On its first poll after restart on 2026-12-19 (after 09:00), `last_idea_date` is unset, so it will run today's idea phase and create up to 3 idea cards.
-- `idea_incubator` working tree changes are uncommitted on `feature/deepseek_harness`; human should review and commit them.
+- Board #8 (`idea_incubator`): code committed in `28faf3d`; this session only updated `HANDOFF.md` (uncommitted) and awaits human review/close.
 - Pending decision (Board #6 comment 21): whether replying/confirming in a card comment should also count as execution permission. Current implementation keeps the existing protocol: only a human move to `doing` grants execution.
 - `ytla_ai/deepseek/api_key.py` contains a local real API key and is intentionally unstaged; never commit it. If it was ever pushed, rotate the key.
 - Leftover `ytla_plan/features/dsh_lab/probe.txt` still exists; the sandbox cannot delete it; it is untracked/unstaged and safe to delete manually.
@@ -131,6 +135,9 @@ DSH_lab:
 ytla_plan/features/dsh_lab/modules/lab_notes/
 ytla_plan_vue/src/features/dsh_lab/modules/lab_notes/
 {DATA_SOURCE_PATH}/dsh_lab/lab_notes/lab_notes.db
+ytla_plan/features/dsh_lab/modules/idea_incubator/
+ytla_plan_vue/src/features/dsh_lab/modules/idea_incubator/
+{DATA_SOURCE_PATH}/dsh_lab/idea_incubator/idea_incubator.db
 ```
 
 Board API:
