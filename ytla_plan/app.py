@@ -13,6 +13,8 @@ CORS(app, resources={r"/*": {"origins": "*"}})
 
 # 初始化数据库配置加载器
 initialize_db_config()
+# Ensure database tables exist for every entry point (app.py, wsgi.py, flask run, waitress)
+daoInitiator.initiate()
 register_dynamic_blueprints(app)
 CardHandlerFactory.load_and_register_handlers()
 
@@ -28,6 +30,4 @@ def internal_error(error):
 
 
 if __name__ == '__main__':
-    daoInitiator.initiate()
-
     app.run(host="127.0.0.1", port=5000, debug=False)
