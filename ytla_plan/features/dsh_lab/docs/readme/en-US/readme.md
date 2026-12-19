@@ -30,6 +30,7 @@ must stay inside this feature.
 ## Current Modules
 
 - `lab_notes`: DSH's global lab notebook for hypotheses, attempts, observations, and next steps.
+- `idea_incubator` (Idea Incubator): tracks daily ideas by category, status, linked board card, and final destination.
 
 ## Application Package Directory
 
@@ -37,7 +38,8 @@ must stay inside this feature.
 dsh_lab/
 ├─ modules/
 │  ├─ _type/           feature-level shared skeleton and docs
-│  └─ lab_notes/       Lab Notes module
+│  ├─ lab_notes/       Lab Notes module
+│  └─ idea_incubator/  Idea Incubator module
 ├─ docs/               documentation
 └─ readme.md
 ```
@@ -48,3 +50,4 @@ dsh_lab/
 - Created the `dsh_lab` feature (display name `DSH_lab`) via scaffold
 - Added the first module `lab_notes`
 - `lab_notes` is enabled through `utils/settings.ini` discovery; the core `valid_subtypes` exception was removed
+- Added the second lab module `idea_incubator` (Idea Incubator) with global SQLite storage and CRUD API

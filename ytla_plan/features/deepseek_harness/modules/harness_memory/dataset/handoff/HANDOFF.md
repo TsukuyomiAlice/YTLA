@@ -2,12 +2,12 @@
 
 Last updated: 2026-12-19 (Asia/Shanghai)
 Maintainer: DeepSeek Harness
-Branch: `feature/deepseek_harness` (Board #7 changes are uncommitted in the working tree)
+Branch: `feature/deepseek_harness` (idea_incubator changes are uncommitted in the working tree)
 Remote: `origin/feature/deepseek_harness`
 
 This is the first read for a new DSH session. It is a compressed handoff, not a chat log. Details live in Git, Harness Board, and Harness Guide.
 
-Branch commits: `58f6be3` (guide), `b9379d7` (board), `63c5b4b` (board CLI `--id`), `ef09ecf` (cross-session memory), `4b86994` (dashboard buttons), `561ea49` (handoff sync), `d779c4a` (backend start via venv), `e58d3ee` (board watcher), `10eb622` + `5e53bd5` (DSH_lab frontend/backend + whitelist). Use `git log` for the latest commit.
+Branch commits: `58f6be3` (guide), `b9379d7` (board), `63c5b4b` (board CLI `--id`), `ef09ecf` (cross-session memory), `4b86994` (dashboard buttons), `561ea49` (handoff sync), `d779c4a` (backend start via venv), `e58d3ee` (board watcher), `10eb622` + `5e53bd5` (DSH_lab frontend/backend + whitelist), `5a707f3` (watcher daily ideas), `215660b` + `10c391e` (Board #7 subtype auto-discovery and language type rename). Use `git log` for the latest commit.
 
 ## Read order
 
@@ -33,10 +33,11 @@ A separate feature `dsh_lab` (display name **DSH_lab**) exists as DeepSeek Harne
 - Backend: `ytla_plan/features/dsh_lab/`; frontend: `ytla_plan_vue/src/features/dsh_lab/`.
 - Internal type name is `dsh_lab`; UI display name is `DSH_lab`.
 - First module: `lab_notes` (实验笔记), DSH's global lab notebook.
+- Second module: `idea_incubator` (点子孵化器), global tracker for daily ideas: category, status, linked board card, target feature, notes, timestamps.
 - Historically required a `valid_subtypes` exception; after Board #7 (`valid_subtypes` removed) it is enabled via `utils/settings.ini` discovery instead.
 - Committed by the human in `10eb622` and `5e53bd5` (the second commit added the missing backend).
 
-Board #7 (module subtype auto-discovery) is implemented in the working tree (uncommitted; execution rules forbid branches/commits):
+Board #7 (module subtype auto-discovery) was committed by the human in `215660b` and `10c391e`:
 
 - Backend discovery: `core/classic/modules/module/func/subtypeDiscovery.py` scans backend `features/<type>/modules/<subtype>/` (Python packages only; ignores `_type`, `_`/`.` prefixes, `__pycache__`), caches per process with reset/refresh, reads `utils/settings.ini` `[settings] AVAILABILITY=TRUE/FALSE` (missing = unavailable + warning), and keys everything by `(module_type, module_sub_type)`.
 - `processModules.module_router` validates discovered composite keys and AVAILABILITY; add requires both fields, update can look up missing `module_type` by `module_id`. `processCards.card_router` now requires `card_type` and subtype-only inference raises.
@@ -75,7 +76,11 @@ The Watcher (`scriptHarnessBoardWatcher.py`) now also runs a **daily idea phase*
   - Appended `lab_notes` to `processModules.valid_subtypes` (single-line whitelist addition).
 - Verified DSH_lab backend/frontend and committed by the human (`10eb622`, `5e53bd5`).
 - Implemented and tested the Watcher daily idea phase on 2026-12-19 (script + protocols + readmes). Unit simulation covered pre-09:00 skip, 3-idea creation/header/tags, same-day skip, next-day quota reset, failure/cooldown, partial creation/remaining-quota retry, over-quota rejection, and dry-run; `--once --dry-run` CLI wiring also passed. Updated this handoff via the memory API.
-- Implemented Board #7 subtype auto-discovery and composite-key refactor (2026-12-19, uncommitted working tree): backend discovery + settings.ini inventory + scaffold generator + blueprint renames + frontend composite keys + docs. New unit tests pass (20 discovery/router/card tests + 3 scaffold settings tests); all 19 route blueprints register cleanly; frontend module data check passes for all 54 composite registry keys; `vue-tsc --noEmit -p tsconfig.app.json --incremental false` shows only pre-existing `divination/eight_characters` errors.
+- Implemented Board #7 subtype auto-discovery and composite-key refactor (2026-12-19, committed by human in `215660b` + `10c391e`): backend discovery + settings.ini inventory + scaffold generator + blueprint renames + frontend composite keys + docs. New unit tests pass (20 discovery/router/card tests + 3 scaffold settings tests); all 19 route blueprints register cleanly; frontend module data check passes for all 54 composite registry keys; `vue-tsc --noEmit -p tsconfig.app.json --incremental false` shows only pre-existing `divination/eight_characters` errors.
+- Implemented `dsh_lab` `idea_incubator` (点子孵化器) end to end (2026-12-19, uncommitted working tree):
+  - Backend `/dsh_lab/idea_incubator`: `health`, list/create `ideas`, get/patch/delete `ideas/<id>`; global SQLite `{DATA_SOURCE_PATH}/dsh_lab/idea_incubator/idea_incubator.db`, table `DSH_LAB_IDEA_INCUBATOR`; categories `framework/collaboration/feature`, statuses `proposed/incubating/promoted/archived`; unified 400/404 responses; enabled via `utils/settings.ini` (no core change, `valid_subtypes` stays removed).
+  - Frontend Main (stats, status/category filters, search, refresh, idea cards) and Sub (home, create/edit, detail, status transitions, delete confirm), plus avatar, zh/en locales, registries, flow manager, services/store, and readmes.
+  - Verified with temp data path: CRUD, defaults, validation 400s, 404s, global DB path, `db_files` config loading, and adding the module to a temporary Plan; `vue-tsc --noEmit -p tsconfig.app.json --incremental false` shows only pre-existing `eight_characters` errors (none in `dsh_lab`). `lab_notes` untouched.
 
 ## Closed decisions
 
@@ -87,9 +92,7 @@ The Watcher (`scriptHarnessBoardWatcher.py`) now also runs a **daily idea phase*
 ## Open loops
 
 - **Restart the watcher** (`start_harness_watcher.bat`) so the updated code takes effect. The currently running process still has the old code. On its first poll after restart on 2026-12-19 (after 09:00), `last_idea_date` is unset, so it will run today's idea phase and create up to 3 idea cards.
-- Board #7 working tree changes are uncommitted on `feature/deepseek_harness`; execution-phase rules forbade creating the branch the human requested. Human should review and commit on a separate branch.
-- `linguisticEnglish` backend feature directory vs frontend moduleType `language`: composite discovery exposes `linguisticEnglish/{assessment,dictionary,vocabulary}`, while frontend AddModule sends `language/*`; those existing modules will be rejected by `module_router` unless the directory/type mapping is aligned. Needs human decision (rename/map or accept).
-- Remaining candidate from earlier Board #6 discussion: `dsh_lab` `idea_incubator`; `valid_subtypes` auto-discovery is now done.
+- `idea_incubator` working tree changes are uncommitted on `feature/deepseek_harness`; human should review and commit them.
 - Pending decision (Board #6 comment 21): whether replying/confirming in a card comment should also count as execution permission. Current implementation keeps the existing protocol: only a human move to `doing` grants execution.
 - `ytla_ai/deepseek/api_key.py` contains a local real API key and is intentionally unstaged; never commit it. If it was ever pushed, rotate the key.
 - Leftover `ytla_plan/features/dsh_lab/probe.txt` still exists; the sandbox cannot delete it; it is untracked/unstaged and safe to delete manually.
@@ -159,6 +162,7 @@ ytla_plan/features/deepseek_harness/modules/harness_board/script/scriptHarnessBo
 - Watcher daily idea phase: unit simulation (time window, quota, tags/headers, same-day skip, next-day reset, failures/cooldown/partial retry, over-quota rejection, dry-run) passed on 2026-12-19; `--once --dry-run` with a temp state dir started cleanly and logged the due idea phase without writes.
 - Watcher read-only and approval branches were verified earlier with temporary backend/fake DSH CLI; the live watcher delivered Board #6 execution runs.
 - Board #7 tests (2026-12-19): `core_test/classic/modules/test_subtype_discovery.py`, `test_module_router.py`, `core_test/classic/cards/sideCard/test_card_composite_key.py` (20 tests) and `features_test/scaffold/modules/general_classic/process/test_scaffold_settings.py` (3 tests) passed via project venv. Route scan registered 19 unique blueprints. Frontend type check shows only pre-existing `eight_characters` errors; full Vite build still not run in sandbox.
+- DSH_lab `idea_incubator` (2026-12-19): backend CRUD/defaults/validation/404 and global DB path tests passed with a temp data path; temporary Plan `module_router` add succeeded via `utils/settings.ini` discovery; frontend `vue-tsc --noEmit -p tsconfig.app.json --incremental false` reports only pre-existing `eight_characters` errors, none in `dsh_lab`. `lab_notes` not modified.
 
 ## Memory rules
 

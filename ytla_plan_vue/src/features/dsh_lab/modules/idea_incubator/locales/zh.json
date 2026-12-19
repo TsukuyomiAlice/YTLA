@@ -1,0 +1,103 @@
+{
+  "subtype_name": "点子孵化器",
+  "subtype_description": "持续追踪每日想法的分类、状态、关联看板卡片和最终去向",
+  "statuses": {
+    "proposed": "已提出",
+    "incubating": "孵化中",
+    "promoted": "已落地",
+    "archived": "已归档"
+  },
+  "categories": {
+    "framework": "框架改进",
+    "collaboration": "协作优化",
+    "feature": "新功能"
+  },
+  "transitions": {
+    "proposed": "改回已提出",
+    "incubating": "进入孵化",
+    "promoted": "标记已落地",
+    "archived": "归档"
+  },
+  "common": {
+    "retry": "重试"
+  },
+  "main": {
+    "eyebrow": "DSH_lab · Idea Incubator",
+    "title": "点子孵化器",
+    "subtitle": "把每日想法放进同一个孵化台：记录分类、跟踪状态、关联看板卡片，并决定保留、落地、迁入正式 feature 或归档。",
+    "stats": {
+      "total": "全部点子",
+      "proposed": "已提出",
+      "incubating": "孵化中",
+      "promoted": "已落地",
+      "archived": "已归档"
+    },
+    "filter_status": "状态",
+    "filter_category": "类别",
+    "filter_all": "全部",
+    "search_placeholder": "搜索标题、备注、目标 feature 或看板卡片 ID",
+    "refresh": "刷新",
+    "new_idea": "记录新点子",
+    "loading": "正在读取点子孵化器...",
+    "empty_title": "孵化器里还没有点子",
+    "empty_hint": "把今天的想法记下来，之后可以继续孵化、落地或归档。",
+    "empty_action": "记录第一个点子",
+    "no_match": "没有匹配当前筛选的点子。",
+    "updated_at": "更新于 {time}",
+    "board_card": "看板卡片 #{id}",
+    "no_board_card": "未关联看板卡片"
+  },
+  "side": {
+    "eyebrow": "Idea Incubator",
+    "home": {
+      "title": "孵化台",
+      "subtitle": "记录一个新想法，或者继续跟踪已有想法的去向。",
+      "new": "新建点子",
+      "recent": "最近点子",
+      "empty": "还没有点子。",
+      "loading": "正在读取点子孵化器..."
+    },
+    "form": {
+      "new_title": "记录一个新点子",
+      "edit_title": "编辑这个点子",
+      "new_subtitle": "写下标题、类别和来源；关联的看板卡片和备注可以之后再补。",
+      "edit_subtitle": "更新后保存，会覆盖上一次内容。",
+      "title_label": "标题",
+      "title_placeholder": "例如：给看板增加每周回顾视图",
+      "category_label": "类别",
+      "status_label": "状态",
+      "board_card_label": "关联看板卡片 ID",
+      "board_card_placeholder": "可选，填写 Harness Board 卡片数字 ID",
+      "target_feature_label": "目标 feature",
+      "target_feature_placeholder": "可选，例如 deepseek_harness 或 dsh_lab",
+      "notes_label": "备注",
+      "notes_placeholder": "写下动机、范围、验证方式或后续去向。",
+      "save_new": "创建点子",
+      "save_edit": "保存修改",
+      "saving": "保存中...",
+      "cancel": "取消"
+    },
+    "detail": {
+      "eyebrow": "点子记录",
+      "edit": "编辑",
+      "delete": "删除",
+      "deleting": "删除中...",
+      "delete_confirm": "确定删除这个点子吗？",
+      "created": "创建于",
+      "updated": "更新于",
+      "category": "类别",
+      "board_card": "关联看板卡片",
+      "target_feature": "目标 feature",
+      "status_flow": "状态流转",
+      "no_board_card": "未关联",
+      "no_target_feature": "未指定",
+      "no_notes": "这个点子还没有备注。",
+      "back": "返回孵化台",
+      "transitioning": "更新状态中..."
+    },
+    "states": {
+      "empty": "从主区域选择一个点子查看详情，或者新建一个。",
+      "loading": "正在读取..."
+    }
+  }
+}

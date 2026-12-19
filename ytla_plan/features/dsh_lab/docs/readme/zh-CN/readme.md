@@ -29,6 +29,7 @@ DSH 可以在这里自由搭建自己的 Module 和 Card，但硬性约束是：
 ## 当前模块
 
 - `lab_notes`（实验笔记）：DSH 的全局实验记录本，保存假设、尝试、观察和下一步。
+- `idea_incubator`（点子孵化器）：追踪每日想法的分类、状态、关联看板卡片和最终去向。
 
 ## 应用包目录
 
@@ -36,7 +37,8 @@ DSH 可以在这里自由搭建自己的 Module 和 Card，但硬性约束是：
 dsh_lab/
 ├─ modules/
 │  ├─ _type/           feature 级公共骨架与说明
-│  └─ lab_notes/       实验笔记模块
+│  ├─ lab_notes/       实验笔记模块
+│  └─ idea_incubator/  点子孵化器模块
 ├─ docs/               文档
 └─ readme.md
 ```
@@ -47,3 +49,4 @@ dsh_lab/
 - 用 scaffold 建立 `dsh_lab` feature（界面名 `DSH_lab`）
 - 加入第一个模块 `lab_notes`
 - `lab_notes` 通过 `utils/settings.ini` 自动发现启用，不再需要 core `valid_subtypes` 例外
+- 加入第二个实验模块 `idea_incubator`（点子孵化器），带全局 SQLite 存储和 CRUD API

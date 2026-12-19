@@ -24,6 +24,7 @@ version 1.0
 当前包含模块：
 
 - `lab_notes`（实验笔记）：DSH 的全局实验记录本。
+- `idea_incubator`（点子孵化器）：追踪每日想法的分类、状态、关联看板卡片和最终去向。
 
 ## 应用包目录
 
@@ -31,7 +32,8 @@ version 1.0
 src/features/dsh_lab/
 ├─ modules/
 │  ├─ _type/           分类显示名与图标
-│  └─ lab_notes/       实验笔记模块的前端
+│  ├─ lab_notes/       实验笔记模块的前端
+│  └─ idea_incubator/  点子孵化器模块的前端
 ├─ documents/          文档
 └─ readme.md
 ```
@@ -41,3 +43,4 @@ src/features/dsh_lab/
 ### 2026-12-19
 - 新建 `dsh_lab` feature（显示名 `DSH_lab`）
 - 加入 `lab_notes` 模块前端
+- 加入 `idea_incubator`（点子孵化器）模块前端

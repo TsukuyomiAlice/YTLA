@@ -1,0 +1,103 @@
+{
+  "subtype_name": "Idea Incubator",
+  "subtype_description": "Track daily ideas by category, status, linked board card, and final destination",
+  "statuses": {
+    "proposed": "Proposed",
+    "incubating": "Incubating",
+    "promoted": "Promoted",
+    "archived": "Archived"
+  },
+  "categories": {
+    "framework": "Framework",
+    "collaboration": "Collaboration",
+    "feature": "Feature"
+  },
+  "transitions": {
+    "proposed": "Move to Proposed",
+    "incubating": "Start Incubating",
+    "promoted": "Mark Promoted",
+    "archived": "Archive"
+  },
+  "common": {
+    "retry": "Retry"
+  },
+  "main": {
+    "eyebrow": "DSH_lab · Idea Incubator",
+    "title": "Idea Incubator",
+    "subtitle": "Keep daily ideas in one incubator: record their category, track status, link board cards, and decide whether to keep, implement, migrate to a formal feature, or archive them.",
+    "stats": {
+      "total": "All ideas",
+      "proposed": "Proposed",
+      "incubating": "Incubating",
+      "promoted": "Promoted",
+      "archived": "Archived"
+    },
+    "filter_status": "Status",
+    "filter_category": "Category",
+    "filter_all": "All",
+    "search_placeholder": "Search title, notes, target feature, or board card ID",
+    "refresh": "Refresh",
+    "new_idea": "New idea",
+    "loading": "Loading idea incubator...",
+    "empty_title": "The incubator is empty",
+    "empty_hint": "Capture today's idea first; you can incubate, promote, or archive it later.",
+    "empty_action": "Record the first idea",
+    "no_match": "No ideas match the current filter.",
+    "updated_at": "Updated {time}",
+    "board_card": "Board card #{id}",
+    "no_board_card": "No linked board card"
+  },
+  "side": {
+    "eyebrow": "Idea Incubator",
+    "home": {
+      "title": "Incubator",
+      "subtitle": "Capture a new idea or keep tracking where an existing idea is going.",
+      "new": "New idea",
+      "recent": "Recent ideas",
+      "empty": "No ideas yet.",
+      "loading": "Loading idea incubator..."
+    },
+    "form": {
+      "new_title": "Record a new idea",
+      "edit_title": "Edit this idea",
+      "new_subtitle": "Write the title, category, and source; the board card and notes can be filled in later.",
+      "edit_subtitle": "Saving replaces the previous version of this idea.",
+      "title_label": "Title",
+      "title_placeholder": "e.g. Add a weekly review view to the board",
+      "category_label": "Category",
+      "status_label": "Status",
+      "board_card_label": "Linked board card ID",
+      "board_card_placeholder": "Optional, numeric Harness Board card ID",
+      "target_feature_label": "Target feature",
+      "target_feature_placeholder": "Optional, e.g. deepseek_harness or dsh_lab",
+      "notes_label": "Notes",
+      "notes_placeholder": "Motivation, scope, verification, or next destination.",
+      "save_new": "Create idea",
+      "save_edit": "Save changes",
+      "saving": "Saving...",
+      "cancel": "Cancel"
+    },
+    "detail": {
+      "eyebrow": "Idea Record",
+      "edit": "Edit",
+      "delete": "Delete",
+      "deleting": "Deleting...",
+      "delete_confirm": "Delete this idea?",
+      "created": "Created",
+      "updated": "Updated",
+      "category": "Category",
+      "board_card": "Linked board card",
+      "target_feature": "Target feature",
+      "status_flow": "Status flow",
+      "no_board_card": "Not linked",
+      "no_target_feature": "Not set",
+      "no_notes": "This idea has no notes yet.",
+      "back": "Back to incubator",
+      "transitioning": "Updating status..."
+    },
+    "states": {
+      "empty": "Pick an idea from the main view, or create a new one.",
+      "loading": "Loading..."
+    }
+  }
+}
