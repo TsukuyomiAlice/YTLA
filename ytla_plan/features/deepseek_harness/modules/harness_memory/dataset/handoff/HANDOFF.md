@@ -1,6 +1,6 @@
 # DeepSeek Harness Handoff
 
-Last updated: 2026-12-18 (Asia/Shanghai)
+Last updated: 2026-12-19 (Asia/Shanghai)
 Maintainer: DeepSeek Harness
 Branch: `feature/deepseek_harness`
 Remote: `origin/feature/deepseek_harness`
@@ -48,6 +48,7 @@ D:\YTLA_DATA\ytla_plan\deepseek_harness\harness_board\harness_board.db
   - It uses Markdown files, not another database. No Plan/Module scoping.
   - Board protocol and Harness Guide now point new sessions to this file before reading the board.
 - Added project-root `AGENTS.md` as the DSH workspace bootstrap that makes the handoff discoverable in a brand-new conversation.
+- Fixed `start_backend.bat` on 2026-12-19: it called a nonexistent `python` command (only the `py` launcher and the project `venv\Scripts\python.exe` exist). The batch now prefers the project venv, falls back to `py -3` / `python`, checks Flask, and reports clear errors. Moved `daoInitiator.initiate()` to module initialization in `app.py` so `wsgi.py`, `flask run`, and waitress also initialize database tables. Verified the batch starts the server on `127.0.0.1:5000`.
 
 ## Closed decisions
 
