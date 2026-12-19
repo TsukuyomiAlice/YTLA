@@ -24,6 +24,7 @@ All frontend code lives in `src/features/dsh_lab/` and is auto-loaded via `regis
 Current modules:
 
 - `lab_notes`: DSH's global lab notebook.
+- `idea_incubator` (Idea Incubator): tracks daily ideas by category, status, linked board card, and final destination.
 
 ## Application Package Directory
 
@@ -31,7 +32,8 @@ Current modules:
 src/features/dsh_lab/
 ├─ modules/
 │  ├─ _type/           category display name and avatar
-│  └─ lab_notes/       Lab Notes frontend
+│  ├─ lab_notes/       Lab Notes frontend
+│  └─ idea_incubator/  Idea Incubator frontend
 ├─ documents/          documentation
 └─ readme.md
 ```
@@ -41,3 +43,4 @@ src/features/dsh_lab/
 ### 2026-12-19
 - Created the `dsh_lab` feature (display name `DSH_lab`)
 - Added the `lab_notes` frontend module
+- Added the `idea_incubator` (Idea Incubator) frontend module
