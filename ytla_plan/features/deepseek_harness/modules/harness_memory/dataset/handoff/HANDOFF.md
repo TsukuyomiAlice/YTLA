@@ -7,66 +7,90 @@ Remote: `origin/feature/deepseek_harness`
 
 This is the first read for a new DSH session. It is a compressed handoff, not a chat log. Details live in Git, Harness Board, and Harness Guide.
 
-Branch commits: `58f6be3` (guide), `b9379d7` (board), `63c5b4b` (board CLI `--id`), `ef09ecf` (cross-session memory). The return-to-dashboard button commit follows `ef09ecf`.
+Branch commits: `58f6be3` (guide), `b9379d7` (board), `63c5b4b` (board CLI `--id`), `ef09ecf` (cross-session memory), `4b86994` (dashboard buttons), `561ea49` (handoff sync), `d779c4a` (backend start via venv), `e58d3ee` (board watcher), `10eb622` + `5e53bd5` (DSH_lab frontend/backend + whitelist). Use `git log` for the latest commit.
 
 ## Read order
 
-DSH automatically loads the project-level `AGENTS.md`. That file points new sessions here before any planning or editing.
+DSH automatically loads project-level `AGENTS.md`, which points here before any planning or editing.
 
 1. This `HANDOFF.md`.
 2. `MEMORY_PROTOCOL.md` (how to update this file).
 3. Harness Board Agent Brief.
 4. `git status` and the last few commits.
 5. Source, Harness Guide, or Board comments only as needed.
+6. For watcher work, read `harness_board/dataset/watcher_protocol.md`.
 
 ## Current state
 
-The `deepseek_harness` feature now has three Modules:
+The `deepseek_harness` feature has three Modules:
 
 - `harness_guide`: Markdown knowledge base and feature scaffold planner.
 - `harness_board`: global SQLite Kanban and the DeepSeek self-service board protocol.
-- `harness_memory`: this Markdown handoff, plus API/UI and automatic history snapshots.
+- `harness_memory`: Markdown handoff, plus API/UI and automatic history snapshots.
 
-The board uses one global SQLite database, independent of Plan and Module instances:
+A separate feature `dsh_lab` (display name **DSH_lab**) exists as DeepSeek Harness's own lab area:
+
+- Backend: `ytla_plan/features/dsh_lab/`; frontend: `ytla_plan_vue/src/features/dsh_lab/`.
+- Internal type name is `dsh_lab`; UI display name is `DSH_lab`.
+- First module: `lab_notes` (实验笔记), DSH's global lab notebook.
+- Only core change outside the feature: appended `lab_notes` to `valid_subtypes` in `core/classic/modules/module/process/processModules.py`.
+- Committed by the human in `10eb622` and `5e53bd5` (the second commit added the missing backend).
+
+The Harness Board uses one global SQLite database:
 
 ```text
 D:\YTLA_DATA\ytla_plan\deepseek_harness\harness_board\harness_board.db
 ```
 
+The Watcher (`scriptHarnessBoardWatcher.py`) now also runs a **daily idea phase**:
+
+- Triggered by wall clock: on/after 09:00 Asia/Shanghai (UTC+8), once per day; catches up on the first poll that day if the watcher was not running at 09:00.
+- Hard cap: 3 idea cards per Asia/Shanghai day, persisted in `watcher_state.json` fields `last_idea_date`, `idea_status`, `idea_count`, `idea_item_ids`, `idea_attempt_at`.
+- DSH runs read-only and returns JSON with 0-remaining ideas `{ideas:[{category, ready_to_implement, title, body, priority, tags}]}`; the watcher validates, caps, prepends category/status header, normalizes tags (`daily-idea`, `idea-<category>`, optional `ready-to-implement`), and creates cards via `POST /harness_board/agent/idea` (`kind=idea`, `author=deepseek_harness`, `review`, `waiting_on=human`).
+- Categories: `framework` (improve project/core; plan first, `ready_to_implement` forced false), `collaboration` (improve human/DSH collaboration; mark `可立刻实现` when confident), `feature` (new functionality; implement in `dsh_lab` first, same marker when confident). Human confirms by moving the idea card to `doing`.
+- Failure handling: state marked `failed`; retry allowed only after `HARNESS_IDEA_RETRY_SECONDS` (default 1800s) and only for remaining quota. `{"ideas":[]}` is valid.
+- Config/options: `--idea-hour`, `--idea-timeout`, `--idea-retry-seconds`; env `HARNESS_IDEA_HOUR`, `HARNESS_IDEA_TIMEOUT`, `HARNESS_IDEA_RETRY_SECONDS`.
+- Docs updated: `agent_protocol.md` (section 6 daily ideas + section 10 watcher), `watcher_protocol.md` (new section 7, renumbered later sections, state/env/limits), harness_board module readmes.
+
 ## Completed
 
-- Created the feature and `harness_guide`, including 7 Markdown guide documents and `POST /harness_guide/plan`.
-- Created `harness_board` with five lanes, comments, drag-and-drop UI, agent/self-service APIs, local CLI, and `agent_protocol.md`.
-- Seeded the first DeepSeek-authored idea: `把看板需求接回 feature 脚手架` (board item #1). The user later closed it: **do not directly connect Harness Board to scaffold/application generation**; keep the human-only and AI-assisted creation paths separate.
-- Added the shared `ReturnToPlanDashboardButton` (from `planManage`) to the Main page of all three DeepSeek Harness modules (`harness_guide`, `harness_board`, `harness_memory`).
-- Changed feature documentation authorship to **DeepSeek Harness**. New commits use author `DeepSeek Harness <deepseek-harness@users.noreply.github.com>`.
-- Added `--id` support to the board CLI without removing the positional form.
-- Added `harness_memory` to satisfy board request #3: a persistent handoff method for cross-session context transfer.
-  - File source: `modules/harness_memory/dataset/handoff/HANDOFF.md`.
-  - Protocol: `modules/harness_memory/dataset/MEMORY_PROTOCOL.md`.
-  - API includes read/save/history/protocol; UI has a reader and editor; saving creates a history snapshot.
-  - It uses Markdown files, not another database. No Plan/Module scoping.
-  - Board protocol and Harness Guide now point new sessions to this file before reading the board.
-- Added project-root `AGENTS.md` as the DSH workspace bootstrap that makes the handoff discoverable in a brand-new conversation.
-- Fixed `start_backend.bat` on 2026-12-19: it called a nonexistent `python` command (only the `py` launcher and the project `venv\Scripts\python.exe` exist). The batch now prefers the project venv, falls back to `py -3` / `python`, checks Flask, and reports clear errors. Moved `daoInitiator.initiate()` to module initialization in `app.py` so `wsgi.py`, `flask run`, and waitress also initialize database tables. Verified the batch starts the server on `127.0.0.1:5000`.
+- Created the `deepseek_harness` feature, Harness Guide, global Harness Board, and Harness Memory handoff.
+- Added workspace bootstrap `AGENTS.md`; the board watcher runs separate from the app and uses `doing` as execution approval.
+- Created `dsh_lab` feature via `POST /scaffold/generate` on the running backend (`is_core=false`, `structure=modules`, `sub_type_name=lab_notes`, backend+frontend).
+- Filled the scaffold gap for `_type`: added frontend `modules/_type/locales/{zh,en}.json` and `modules/_type/avatar/Avatar.vue`; filled readmes for backend/frontend feature, type, and module.
+- Implemented `lab_notes` end to end:
+  - Backend CRUD API under `/dsh_lab/lab_notes`: `health`, list/create notes, get/patch/delete note.
+  - Global SQLite DB: `{DATA_SOURCE_PATH}/dsh_lab/lab_notes/lab_notes.db`, table `DSH_LAB_NOTES`; statuses `spark/running/parked/done`; tags; timestamps.
+  - Frontend Main (stats, status filters, search, refresh, note cards) and Sub (workbench home, recent list, create/edit form, detail, delete confirm); module avatar and zh/en locales.
+  - Appended `lab_notes` to `processModules.valid_subtypes` (single-line whitelist addition).
+- Verified DSH_lab backend/frontend and committed by the human (`10eb622`, `5e53bd5`).
+- Implemented and tested the Watcher daily idea phase on 2026-12-19 (script + protocols + readmes). Unit simulation covered pre-09:00 skip, 3-idea creation/header/tags, same-day skip, next-day quota reset, failure/cooldown, partial creation/remaining-quota retry, over-quota rejection, and dry-run; `--once --dry-run` CLI wiring also passed. Updated this handoff via the memory API.
 
 ## Closed decisions
 
-- Board #1 (`done`): the user explicitly rejected direct board-to-scaffold integration. Keep the human-only and AI-assisted creation paths separate. Do not revive this topic or treat the board as an input to the scaffold generator; any future dual-path design must be a new topic.
+- Board #1 (`done`): human rejected direct board-to-scaffold integration. Keep human-only and AI-assisted creation paths separate; do not revive it.
+- Board #6 design decisions confirmed by human: internal names use lowercase `dsh_lab` while display name is `DSH_lab`; use scaffold; DSH designs its own Modules/Cards; allow appending new Module subtypes to the core `valid_subtypes` whitelist as the single core touchpoint.
+- Board #6 daily idea rules (2026-12-19): max 3 ideas per day total; DSH chooses the trigger mechanism and creates idea entries independently; the entry tells the human when it is immediately implementable; categories are framework (present plan first), collaboration, and feature (prototype in `dsh_lab` first). Implemented as the watcher's Asia/Shanghai 09:00 daily idea phase.
 
 ## Open loops
 
-- Board #2: user asked whether DeepSeek / DeepSeek Harness should exist as a visible entity and proposed a chubby-fish whale-girl (Q版鲸鱼娘). A full design reply was posted. The card is in `planned`, but this line is **paused by the user** until the user returns to it. Do not start implementation.
-  - Open questions from the reply: global always-on or only inside Harness; 2D DOM/SVG or Live2D/3D; whether character assets exist.
-- Board #3: memory transfer request. Implemented by `harness_memory`, delivered, and now marked `done` by the user.
-- Board #4: add a Return to Dashboard button to every DeepSeek Harness module. Implemented with the shared `ReturnToPlanDashboardButton`; the card is in `review` / `waiting_on=human`.
-- The global Harness Memory module writes its handoff into the source tree. Memory updates are ordinary working-tree changes and may need a commit.
+- **Restart the watcher** (`start_harness_watcher.bat`) so the updated code takes effect. The currently running process still has the old code. On its first poll after restart on 2026-12-19 (after 09:00), `last_idea_date` is unset, so it will run today's idea phase and create up to 3 idea cards.
+- Pending candidates from the earlier Board #6 discussion: framework `valid_subtypes` auto-discovery and `dsh_lab` `idea_incubator`; the daily trigger/quota mechanism itself is now implemented and should not be re-proposed.
+- Pending decision (Board #6 comment 21): whether replying/confirming in a card comment should also count as execution permission. Current implementation keeps the existing protocol: only a human move to `doing` grants execution.
+- `ytla_ai/deepseek/api_key.py` contains a local real API key and is intentionally unstaged; never commit it. If it was ever pushed, rotate the key.
+- Leftover `ytla_plan/features/dsh_lab/probe.txt` still exists; the sandbox cannot delete it; it is untracked/unstaged and safe to delete manually.
+- Unrelated untracked files (`.idea/`, `acl-repair/`, `ytla_plan_vue/public/resource/...`) are not staged and should not be mixed into DSH_lab commits.
+- Board #2 (paused by user): whether DeepSeek / DeepSeek Harness should exist as a visible entity (Q版鲸鱼娘), global vs Harness-only, 2D vs Live2D/3D, asset availability. Do not start implementation.
+- Board #4: Return-to-dashboard buttons implemented; confirm whether the card still needs review.
+- Frontend production build (`vite build`) could not be run in the confined sandbox because esbuild's child process spawn is denied (`spawn EPERM`); run `npm run build` in a normal terminal when convenient.
 
 ## Next steps
 
-1. If the user resumes the entity discussion, reread board #2 comments before proposing code.
-2. Keep the human-only and AI-assisted creation paths separate; do not restore the rejected direct board-to-scaffold integration.
-3. At the end of every meaningful session, update this file and let the old version archive automatically.
+1. Human: restart `start_harness_watcher.bat`; verify today's daily idea cards and approve any that say `可立刻实现` by moving them to `doing`.
+2. Delete `ytla_plan/features/dsh_lab/probe.txt` manually when convenient.
+3. Continue designing DSH_lab Modules/Cards; keep code inside `ytla_plan/features/dsh_lab/` and `ytla_plan_vue/src/features/dsh_lab/`, with the single-line `valid_subtypes` exception for new Module subtypes.
+4. If the user resumes Board #2, reread its comments before proposing code.
+5. Update this file at the end of every meaningful session.
 
 ## Key paths and commands
 
@@ -74,7 +98,7 @@ Board CLI (from repository root):
 
 ```text
 python ytla_plan/features/deepseek_harness/modules/harness_board/script/scriptHarnessBoardAgent.py brief
-python ytla_plan/features/deepseek_harness/modules/harness_board/script/scriptHarnessBoardAgent.py respond --id 3 --message-file <file>
+python ytla_plan/features/deepseek_harness/modules/harness_board/script/scriptHarnessBoardAgent.py respond --id 6 --message-file <file>
 ```
 
 Memory:
@@ -84,35 +108,42 @@ ytla_plan/features/deepseek_harness/modules/harness_memory/dataset/handoff/HANDO
 ytla_plan/features/deepseek_harness/modules/harness_memory/dataset/MEMORY_PROTOCOL.md
 ```
 
-Memory API:
+DSH_lab:
 
-```http
-GET /harness_memory/handoff
-PUT /harness_memory/handoff
-GET /harness_memory/history
-GET /harness_memory/history/<name>
-GET /harness_memory/protocol
+```text
+ytla_plan/features/dsh_lab/modules/lab_notes/
+ytla_plan_vue/src/features/dsh_lab/modules/lab_notes/
+{DATA_SOURCE_PATH}/dsh_lab/lab_notes/lab_notes.db
 ```
 
 Board API:
 
 ```http
 GET /harness_board/agent/brief
+GET /harness_board/agent/events
 POST /harness_board/agent/respond
 POST /harness_board/agent/idea
 GET /harness_board/agent/protocol
 ```
 
+Watcher:
+
+```text
+start_harness_watcher.bat
+ytla_plan/features/deepseek_harness/modules/harness_board/script/scriptHarnessBoardWatcher.py
+{DATA_SOURCE_PATH}/deepseek_harness/harness_board/watcher_state.json
+```
+
 ## Testing baseline
 
-- Harness board route smoke tests passed.
-- Board CLI `brief` / `respond` / `idea` / `show` tested.
-- Adding `harness_board` to a temporary Plan succeeded.
-- Memory read/save/history/protocol and validation tested against temporary paths.
-- Adding `harness_memory` to a temporary Plan succeeded.
-- DSH loaded the project-level `AGENTS.md` as workspace instructions after it was added; that is the automatic bootstrap for the next session.
-- Frontend Vite build and `deepseek_harness` type checks passed, including the three shared Return to Dashboard button imports.
-- The full project type check still has unrelated pre-existing errors in `divination/eight_characters`.
+- Harness board route smoke tests and CLI commands passed.
+- Adding `harness_board` and `harness_memory` to temporary Plans succeeded.
+- Frontend Vite build and `deepseek_harness` type checks passed before the DSH_lab change.
+- Full project type check has unrelated pre-existing errors in `divination/eight_characters`.
+- DSH_lab backend: `/dsh_lab/lab_notes` CRUD + validation + global DB tests passed with temp data path; route scan and whitelist checks passed; adding `lab_notes` to a temporary Plan DB passed.
+- DSH_lab frontend: isolated `vue-tsc --noEmit` for `src/features/dsh_lab` passed; full type check reports no `dsh_lab` errors (only pre-existing `eight_characters` errors and sandbox `tsbuildinfo` EPERM); full build blocked in sandbox by esbuild `spawn EPERM`.
+- Watcher daily idea phase: unit simulation (time window, quota, tags/headers, same-day skip, next-day reset, failures/cooldown/partial retry, over-quota rejection, dry-run) passed on 2026-12-19; `--once --dry-run` with a temp state dir started cleanly and logged the due idea phase without writes.
+- Watcher read-only and approval branches were verified earlier with temporary backend/fake DSH CLI; the live watcher delivered Board #6 execution runs.
 
 ## Memory rules
 

@@ -28,6 +28,8 @@ version 1.0
 
 DeepSeek 的自服务入口和操作约定见 [agent_protocol.md](modules/harness_board/dataset/agent_protocol.md)。新会话的记忆入口见 [HANDOFF.md](modules/harness_memory/dataset/handoff/HANDOFF.md)，仓库根目录的 `AGENTS.md` 会自动把 DSH 新会话引导到这里。
 
+自动监听入口见 [watcher_protocol.md](modules/harness_board/dataset/watcher_protocol.md)，由独立的 `start_harness_watcher.bat` 启动。
+
 ## 应用包目录
 
 ```text
@@ -59,6 +61,7 @@ deepseek_harness/
 - `POST /harness_guide/plan`
 - `GET /harness_board/board`
 - `GET /harness_board/agent/brief`
+- `GET /harness_board/agent/events`
 - `POST /harness_board/agent/respond`
 - `POST /harness_board/agent/idea`
 - `GET /harness_board/agent/protocol`
@@ -75,3 +78,8 @@ deepseek_harness/
 - 新增 `harness_board` 全局看板与 Agent 自服务协议
 - 新增 `harness_memory` 跨会话记忆交接与历史快照
 - 三个 Module 的 Main 页面接入 planManage 统一的返回 Dashboard 按钮
+
+### 2026-12-19
+- Harness Board 增加事件流与 DSH headless Watcher
+- 人类更新可自动触发读代码/回应，移入 `doing` 后允许改文件执行任务
+- 新增 `start_harness_watcher.bat`

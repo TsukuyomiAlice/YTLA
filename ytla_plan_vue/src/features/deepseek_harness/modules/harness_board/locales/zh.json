@@ -43,7 +43,7 @@
     "lane_hints": {
       "inbox": "新需求与想法，等待读取",
       "planned": "已确认，等待开始",
-      "doing": "正在处理",
+      "doing": "正在处理；移入此列即允许 Harness 执行",
       "review": "等待对方确认",
       "done": "已经结束"
     },

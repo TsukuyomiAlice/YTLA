@@ -54,3 +54,7 @@ features/deepseek_harness/
 - 加入 harness_board Module
 - 加入 harness_memory Module
 - 三个 Module 的 Main 页面接入 planManage 统一的返回 Dashboard 按钮
+
+### 2026-12-19
+- harness_board 增加事件流、自动 Watcher 和 `start_harness_watcher.bat`
+- 人类更新自动读代码并回应；移入 `doing` 后允许自动执行任务

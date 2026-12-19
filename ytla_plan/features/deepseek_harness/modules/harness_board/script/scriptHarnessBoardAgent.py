@@ -86,8 +86,19 @@ def command_idea(args) -> dict:
 
 
 def command_move(args) -> dict:
-    item = board.move_item(_resolve_item_id(args), {'status': args.status})
+    item = board.move_item(
+        _resolve_item_id(args),
+        {'status': args.status},
+        actor='deepseek_harness',
+    )
     return {'success': True, 'data': {'item': item}}
+
+
+def command_events(args) -> dict:
+    return {
+        'success': True,
+        'data': board.get_events(args.after, args.limit),
+    }
 
 
 def command_protocol(_args) -> dict:
@@ -136,6 +147,11 @@ def build_parser() -> argparse.ArgumentParser:
     move.add_argument('--status', required=True,
                       choices=['inbox', 'planned', 'doing', 'review', 'done'])
     move.set_defaults(func=command_move)
+
+    events = subparsers.add_parser('events', help='Read the board change feed')
+    events.add_argument('--after', type=int, default=0)
+    events.add_argument('--limit', type=int, default=100)
+    events.set_defaults(func=command_events)
 
     protocol = subparsers.add_parser('protocol', help='Print the agent protocol')
     protocol.set_defaults(func=command_protocol)

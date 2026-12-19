@@ -1,0 +1,78 @@
+{
+  "subtype_name": "实验笔记",
+  "subtype_description": "DSH Lab 的全局实验记录本：记下假设、尝试、观察和下一步",
+  "statuses": {
+    "spark": "火花",
+    "running": "进行中",
+    "parked": "暂存",
+    "done": "已归档"
+  },
+  "common": {
+    "retry": "重试"
+  },
+  "main": {
+    "eyebrow": "DSH_lab · Lab Notebook",
+    "title": "实验笔记",
+    "subtitle": "这里是 DSH 自己的实验台：不用一开始就想清楚，先把火花、尝试和观察记下来，再慢慢长成实验。",
+    "stats": {
+      "total": "全部记录",
+      "spark": "火花",
+      "running": "进行中",
+      "done": "已归档"
+    },
+    "filter_all": "全部",
+    "search_placeholder": "搜索标题、正文或标签",
+    "refresh": "刷新",
+    "new_note": "写一条新笔记",
+    "loading": "正在读取实验笔记...",
+    "empty_title": "实验台还很安静",
+    "empty_hint": "记下第一个假设，或者先留一条火花，之后回来继续。",
+    "empty_action": "写下第一条笔记",
+    "no_match": "没有匹配当前筛选的笔记。",
+    "updated_at": "更新于 {time}"
+  },
+  "side": {
+    "eyebrow": "Lab Notebook",
+    "home": {
+      "title": "实验台",
+      "subtitle": "记录一个假设、一次尝试，或一条还没想清楚的灵感。",
+      "new": "新建笔记",
+      "recent": "最近记录",
+      "empty": "还没有笔记。",
+      "loading": "正在读取实验笔记..."
+    },
+    "form": {
+      "new_title": "写一条新笔记",
+      "edit_title": "修改这条笔记",
+      "new_subtitle": "标题写清楚你在试什么，正文留给过程和结论。",
+      "edit_subtitle": "更新后保存，会覆盖上一次内容。",
+      "title_label": "标题",
+      "title_placeholder": "例如：给 lab_notes 加一个标签筛选",
+      "status_label": "状态",
+      "tags_label": "标签",
+      "tags_placeholder": "用逗号分隔，例如：idea, backend",
+      "body_label": "正文 / 实验记录",
+      "body_placeholder": "写下假设、步骤、观察和下一步。",
+      "save_new": "创建笔记",
+      "save_edit": "保存修改",
+      "saving": "保存中...",
+      "cancel": "取消"
+    },
+    "detail": {
+      "eyebrow": "实验记录",
+      "edit": "编辑",
+      "delete": "删除",
+      "deleting": "删除中...",
+      "delete_confirm": "确定删除这条实验笔记吗？",
+      "created": "创建于",
+      "updated": "更新于",
+      "tags": "标签",
+      "no_body": "这条笔记还没有正文。",
+      "back": "返回实验台"
+    },
+    "states": {
+      "empty": "从左侧选择一条笔记查看详情，或者新建一条。",
+      "loading": "正在读取..."
+    }
+  }
+}

@@ -8,6 +8,7 @@ DB_NAME = "deepseek_harness_board"
 META_TABLE = "HARNESS_BOARD_META"
 ITEM_TABLE = "HARNESS_BOARD_ITEMS"
 COMMENT_TABLE = "HARNESS_BOARD_COMMENTS"
+EVENT_TABLE = "HARNESS_BOARD_EVENTS"
 
 _schema_ready = False
 
@@ -78,6 +79,25 @@ def ensure_schema() -> None:
         f"CREATE INDEX IF NOT EXISTS IDX_HARNESS_BOARD_COMMENT_ITEM ON {COMMENT_TABLE}(ITEM_ID, CREATED_AT)",
         [],
     )
+    sqliteConnector.execute_cursor(
+        DB_NAME,
+        f"""
+        CREATE TABLE IF NOT EXISTS {EVENT_TABLE} (
+            EVENT_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+            ITEM_ID INTEGER NOT NULL,
+            EVENT_TYPE TEXT NOT NULL,
+            ACTOR TEXT NOT NULL,
+            DETAIL TEXT NOT NULL DEFAULT '{{}}',
+            CREATED_AT TEXT NOT NULL
+        )
+        """,
+        [],
+    )
+    sqliteConnector.execute_cursor(
+        DB_NAME,
+        f"CREATE INDEX IF NOT EXISTS IDX_HARNESS_BOARD_EVENT_ITEM ON {EVENT_TABLE}(ITEM_ID, EVENT_ID)",
+        [],
+    )
 
     now = _now_hint()
     for key, value in const.META_DEFAULTS.items():
@@ -91,6 +111,17 @@ def ensure_schema() -> None:
         f"INSERT OR IGNORE INTO {META_TABLE}(META_KEY, META_VALUE, UPDATED_AT) VALUES (?, ?, ?)",
         ("created_at", now, now),
     )
+    # Schema upgrades are additive and idempotent. Keep the stored metadata in
+    # sync with the version supported by this code.
+    for key, value in (
+        ("schema_version", const.SCHEMA_VERSION),
+        ("agent_protocol_version", const.AGENT_PROTOCOL_VERSION),
+    ):
+        sqliteConnector.execute_cursor(
+            DB_NAME,
+            f"UPDATE {META_TABLE} SET META_VALUE = ?, UPDATED_AT = ? WHERE META_KEY = ? AND META_VALUE <> ?",
+            (value, now, key, value),
+        )
 
     _schema_ready = True
 
@@ -252,3 +283,44 @@ def add_comment(item_id: int, author: str, body: str, created_at: str) -> int:
     if not rows:
         raise RuntimeError("评论创建后没有返回 COMMENT_ID")
     return int(rows[0]["COMMENT_ID"])
+
+
+def add_event(item_id: int, event_type: str, actor: str, detail: str, created_at: str) -> int:
+    ensure_schema()
+    rows = sqliteConnector.execute_cursor(
+        DB_NAME,
+        f"""
+        INSERT INTO {EVENT_TABLE}(ITEM_ID, EVENT_TYPE, ACTOR, DETAIL, CREATED_AT)
+        VALUES (?, ?, ?, ?, ?)
+        RETURNING EVENT_ID
+        """,
+        (item_id, event_type, actor, detail, created_at),
+    )
+    if not rows:
+        raise RuntimeError("看板事件创建后没有返回 EVENT_ID")
+    return int(rows[0]["EVENT_ID"])
+
+
+def list_events(after_event_id: int, limit: int) -> list[dict]:
+    ensure_schema()
+    return sqliteConnector.execute_cursor(
+        DB_NAME,
+        f"""
+        SELECT EVENT_ID, ITEM_ID, EVENT_TYPE, ACTOR, DETAIL, CREATED_AT
+        FROM {EVENT_TABLE}
+        WHERE EVENT_ID > ?
+        ORDER BY EVENT_ID ASC
+        LIMIT ?
+        """,
+        (after_event_id, limit),
+    )
+
+
+def latest_event_id() -> int:
+    ensure_schema()
+    rows = sqliteConnector.execute_cursor(
+        DB_NAME,
+        f"SELECT COALESCE(MAX(EVENT_ID), 0) AS MAX_EVENT_ID FROM {EVENT_TABLE}",
+        [],
+    )
+    return int(rows[0]["MAX_EVENT_ID"]) if rows else 0

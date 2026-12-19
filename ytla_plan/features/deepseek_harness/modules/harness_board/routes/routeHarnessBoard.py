@@ -94,6 +94,19 @@ def agent_brief():
         return _handle_exception(exc)
 
 
+@harness_board_bp.route('/harness_board/agent/events', methods=['GET'])
+@router_log
+def agent_events():
+    try:
+        result = board.get_events(
+            request.args.get('after'),
+            request.args.get('limit'),
+        )
+        return jsonify({'success': True, 'data': result}), 200
+    except Exception as exc:
+        return _handle_exception(exc)
+
+
 @harness_board_bp.route('/harness_board/agent/respond', methods=['POST'])
 @router_log
 def agent_respond():

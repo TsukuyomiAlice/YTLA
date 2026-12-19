@@ -3,8 +3,8 @@
 
 BOARD_NAME = "DeepSeek Harness Board"
 BOARD_DESCRIPTION = "人与 DeepSeek 的共同看板：需求、回应和主动想法。"
-SCHEMA_VERSION = "1"
-AGENT_PROTOCOL_VERSION = "1"
+SCHEMA_VERSION = "2"
+AGENT_PROTOCOL_VERSION = "2"
 
 # Order matters for both the API and the UI. The database stores the key.
 LANES = [
@@ -24,7 +24,7 @@ LANES = [
         "key": "doing",
         "title": "进行中",
         "order": 3,
-        "description": "正在处理",
+        "description": "正在处理；人类移入此列即允许自动执行",
     },
     {
         "key": "review",
@@ -87,3 +87,14 @@ META_DEFAULTS = {
 }
 
 PROTOCOL_FILENAME = "agent_protocol.md"
+
+# A human moving a card into this lane is the explicit permission signal for
+# the automatic watcher to start changing files / doing the task.
+WATCHER_APPROVAL_STATUS = "doing"
+
+EVENT_TYPES = [
+    "item_created",
+    "item_updated",
+    "item_moved",
+    "comment_added",
+]

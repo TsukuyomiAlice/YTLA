@@ -44,3 +44,7 @@ src/features/deepseek_harness/
 - 加入 Harness Board 看板与 Agent 入口
 - 加入 Harness Memory 记忆交接
 - 三个 Module 的 Main 页面接入主导航的 ReturnToPlanDashboardButton
+
+### 2026-12-19
+- Harness Board 的 `doing` 列提示补充“移入即允许 Harness 执行”
+- 后端接入事件流与 DSH headless Watcher（由独立脚本启动）
