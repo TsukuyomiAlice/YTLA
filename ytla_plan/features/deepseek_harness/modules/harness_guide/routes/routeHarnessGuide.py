@@ -4,15 +4,15 @@ from flask import Blueprint, jsonify, request
 from core.classic.frame._type.func.loggerConfig import router_log
 from features.deepseek_harness.modules.harness_guide.process import processHarnessGuide
 
-harness_guide_bp = Blueprint('harness_guide', __name__)
+deepseek_harness_harness_guide_bp = Blueprint('deepseek_harness_harness_guide', __name__)
 
 
-@harness_guide_bp.route('/harness_guide/health', methods=['GET'])
+@deepseek_harness_harness_guide_bp.route('/harness_guide/health', methods=['GET'])
 def health_check():
     return jsonify({'success': True, 'status': 'ok'})
 
 
-@harness_guide_bp.route('/harness_guide/documents', methods=['GET'])
+@deepseek_harness_harness_guide_bp.route('/harness_guide/documents', methods=['GET'])
 @router_log
 def list_documents():
     try:
@@ -21,7 +21,7 @@ def list_documents():
         return jsonify({'success': False, 'message': str(exc)}), 500
 
 
-@harness_guide_bp.route('/harness_guide/documents/<document_id>', methods=['GET'])
+@deepseek_harness_harness_guide_bp.route('/harness_guide/documents/<document_id>', methods=['GET'])
 @router_log
 def get_document(document_id):
     try:
@@ -33,7 +33,7 @@ def get_document(document_id):
         return jsonify({'success': False, 'message': str(exc)}), 500
 
 
-@harness_guide_bp.route('/harness_guide/plan', methods=['POST'])
+@deepseek_harness_harness_guide_bp.route('/harness_guide/plan', methods=['POST'])
 @router_log
 def build_plan():
     try:

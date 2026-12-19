@@ -92,11 +92,11 @@ def _boolean(value, label: str) -> bool:
     return value
 
 
-def _find_module_conflicts(module_subtype: str) -> list[str]:
-    """Find same-named module subtypes across both stacks.
+def _find_module_conflicts(feature_name: str, module_subtype: str) -> list[str]:
+    """Find same-named module subtypes inside the same feature on both stacks.
 
-    The frontend registry is keyed by subtype alone, so uniqueness is global
-    rather than scoped to the feature.
+    Frontend registries use a (type, subtype) composite key, so different
+    features may reuse a subtype name; uniqueness is scoped to the feature.
     """
     backend_features = Path(config.BACKEND_FOLDER) / "features"
     frontend_features = Path(config.FRONTEND_FOLDER) / "src" / "features"
@@ -105,7 +105,7 @@ def _find_module_conflicts(module_subtype: str) -> list[str]:
     for root in (backend_features, frontend_features):
         if not root.exists():
             continue
-        for match in root.glob(f"*/modules/{module_subtype}"):
+        for match in root.glob(f"{feature_name}/modules/{module_subtype}"):
             if match.is_dir():
                 conflicts.append(match.as_posix())
 
@@ -232,10 +232,10 @@ def build_plan(payload: dict) -> dict:
     if module_exists:
         conflicts.append(f"Module 目录已存在：{module_subtype}")
     else:
-        module_conflicts = _find_module_conflicts(module_subtype)
+        module_conflicts = _find_module_conflicts(feature_name, module_subtype)
         if module_conflicts:
             conflicts.append(
-                "module_subtype 必须全局唯一，已存在于：" + "、".join(module_conflicts)
+                "当前 feature 下 module_subtype 已存在：" + "、".join(module_conflicts)
             )
 
     if need_card:
@@ -274,10 +274,10 @@ def build_plan(payload: dict) -> dict:
         )
 
     registration = [
-        f"将 {module_subtype} 加入 ytla_plan/core/classic/modules/module/process/processModules.py 的 valid_subtypes",
+        f"确认 scaffold 已生成 {backend_module.as_posix()}/utils/settings.ini 且 AVAILABILITY=TRUE（并同步 _type 汇总）",
         f"填写 {frontend_feature.as_posix()}/modules/_type/locales/zh.json 的 type_name/type_description",
         f"填写 {frontend_feature.as_posix()}/modules/{module_subtype}/locales/zh.json 的 subtype_name/subtype_description",
-        "重启后端，刷新前端；确认后端启动日志出现新 Blueprint",
+        "确认 Blueprint 变量/名称为 {{type}}_{{subtype}} 形式，重启后端，刷新前端；确认后端启动日志出现新 Blueprint",
         "在 Plan → 添加模组中添加并验证 Module",
     ]
     if need_card:
@@ -307,15 +307,7 @@ def build_plan(payload: dict) -> dict:
             "backend_card": _relative(backend_card) if backend_card else None,
             "frontend_card": _relative(frontend_card) if frontend_card else None,
         },
-        "allowlist_file": _relative(
-            backend_root
-            / "core"
-            / "classic"
-            / "modules"
-            / "module"
-            / "process"
-            / "processModules.py"
-        ),
+        "allowlist_file": _relative(backend_module / "utils" / "settings.ini"),
         "registration": registration,
         "prd_markdown": _build_prd(
             feature_name,
@@ -329,10 +321,10 @@ def build_plan(payload: dict) -> dict:
             gen_frontend,
         ),
         "checklist": [
-            "确认 feature 与 subtype 已全局查重",
+            "确认当前 feature 下 (type, subtype) 组合未重复",
             "确认数据范围是 plan 还是 plan + module",
             "确认 scaffold 只执行一次",
-            "确认后端白名单已补",
+            "确认后端 utils/settings.ini 的 AVAILABILITY 符合预期",
             "确认前后端 type-check/build 通过",
             "确认同类型多实例与跨 Plan 数据隔离",
         ],

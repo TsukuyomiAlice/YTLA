@@ -1,3 +1,3 @@
-from .routeHarnessBoard import harness_board_bp
+from .routeHarnessBoard import deepseek_harness_harness_board_bp
 
-__all__ = ['harness_board_bp']
+__all__ = ['deepseek_harness_harness_board_bp']

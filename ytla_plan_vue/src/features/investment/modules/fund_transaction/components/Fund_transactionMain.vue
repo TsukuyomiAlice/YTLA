@@ -1,7 +1,8 @@
 <template>
   <ModuleFlowNavigator
     ref="flowNavigator"
-    module-type="fund_transaction"
+    module-type="investment"
+    module-sub-type="fund_transaction"
     flow-name="fund_transaction-main-steps"
     frame-type="main"
     @next-step="handleNext"

@@ -4,7 +4,7 @@ from flask import Blueprint, jsonify, request
 from core.classic.frame._type.func.loggerConfig import router_log
 from features.deepseek_harness.modules.harness_memory.process import processHarnessMemory as memory
 
-harness_memory_bp = Blueprint('harness_memory', __name__)
+deepseek_harness_harness_memory_bp = Blueprint('deepseek_harness_harness_memory', __name__)
 
 
 def _handle_exception(exc):
@@ -15,12 +15,12 @@ def _handle_exception(exc):
     return jsonify({'success': False, 'message': str(exc)}), 500
 
 
-@harness_memory_bp.route('/harness_memory/health', methods=['GET'])
+@deepseek_harness_harness_memory_bp.route('/harness_memory/health', methods=['GET'])
 def health_check():
     return jsonify({'success': True, 'status': 'ok'})
 
 
-@harness_memory_bp.route('/harness_memory/handoff', methods=['GET'])
+@deepseek_harness_harness_memory_bp.route('/harness_memory/handoff', methods=['GET'])
 @router_log
 def get_handoff():
     try:
@@ -29,7 +29,7 @@ def get_handoff():
         return _handle_exception(exc)
 
 
-@harness_memory_bp.route('/harness_memory/handoff', methods=['PUT'])
+@deepseek_harness_harness_memory_bp.route('/harness_memory/handoff', methods=['PUT'])
 @router_log
 def save_handoff():
     try:
@@ -38,7 +38,7 @@ def save_handoff():
         return _handle_exception(exc)
 
 
-@harness_memory_bp.route('/harness_memory/history', methods=['GET'])
+@deepseek_harness_harness_memory_bp.route('/harness_memory/history', methods=['GET'])
 @router_log
 def list_history():
     try:
@@ -47,7 +47,7 @@ def list_history():
         return _handle_exception(exc)
 
 
-@harness_memory_bp.route('/harness_memory/history/<name>', methods=['GET'])
+@deepseek_harness_harness_memory_bp.route('/harness_memory/history/<name>', methods=['GET'])
 @router_log
 def get_history(name):
     try:
@@ -56,7 +56,7 @@ def get_history(name):
         return _handle_exception(exc)
 
 
-@harness_memory_bp.route('/harness_memory/protocol', methods=['GET'])
+@deepseek_harness_harness_memory_bp.route('/harness_memory/protocol', methods=['GET'])
 @router_log
 def get_protocol():
     try:

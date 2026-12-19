@@ -2,7 +2,7 @@ import { createModuleFlowRegistry } from '@/core/classic/modules/moduleCard/flow
 import { createModuleRegistry } from '@/core/classic/modules/moduleCard/factories/moduleRegistry.ts'
 
 import { fund_infoModuleFlowManager } from '@/features/investment/modules/fund_info/flows/fund_infoFlowManager.ts'
-createModuleFlowRegistry('fund_info', fund_infoModuleFlowManager)
+createModuleFlowRegistry('investment', 'fund_info', fund_infoModuleFlowManager)
 import { fund_infoModuleConfig } from '@/features/investment/modules/fund_info/registries/fund_infoModuleConfig.ts'
-createModuleRegistry('fund_info', fund_infoModuleConfig)
+createModuleRegistry('investment', 'fund_info', fund_infoModuleConfig)
 

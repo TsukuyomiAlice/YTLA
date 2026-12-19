@@ -1,7 +1,8 @@
 <template>
   <ModuleFlowNavigator
     ref="flowNavigator"
-    module-type="sphere"
+    module-type="mathematics"
+    module-sub-type="sphere"
     flow-name="sphere-main-steps"
     frame-type="main"
     @jump-to-step="handleJump"

@@ -2,6 +2,6 @@ import { createModuleFlowRegistry } from '@/core/classic/modules/moduleCard/flow
 import { createModuleRegistry } from '@/core/classic/modules/moduleCard/factories/moduleRegistry.ts'
 
 import { settingsModuleFlowManager } from '@/features/planManage/modules/settings/flows/settingsFlowManager.ts'
-createModuleFlowRegistry('settings', settingsModuleFlowManager)
+createModuleFlowRegistry('planManage', 'settings', settingsModuleFlowManager)
 import { settingsModuleConfig } from '@/features/planManage/modules/settings/registries/settingsModuleConfig.ts'
-createModuleRegistry('settings', settingsModuleConfig)
+createModuleRegistry('planManage', 'settings', settingsModuleConfig)

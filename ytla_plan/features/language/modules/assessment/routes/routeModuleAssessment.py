@@ -1,6 +1,6 @@
 from flask import Blueprint, jsonify, request
 from core.classic.frame._type.func.loggerConfig import router_log
-from features.linguisticEnglish.modules.assessment.process import processModuleAssessment
+from features.language.modules.assessment.process import processModuleAssessment
 
 language_assessment_bp = Blueprint('language_assessment', __name__)
 

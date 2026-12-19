@@ -8,7 +8,7 @@ export function useLayoutMode() {
   const panelStore = usePanelStore()
 
   watchEffect(() => {
-    const contentConfig = getModuleConfig(panelStore.activeModuleSubType)
+    const contentConfig = getModuleConfig(panelStore.activeModuleType, panelStore.activeModuleSubType)
     if (contentConfig?.displayMode) {
       layoutStore.mainContentDisplayMode = contentConfig.displayMode
     } else {

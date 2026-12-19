@@ -2,6 +2,6 @@ import { createModuleFlowRegistry } from '@/core/classic/modules/moduleCard/flow
 import { createModuleRegistry } from '@/core/classic/modules/moduleCard/factories/moduleRegistry.ts'
 
 import { definitionModuleFlowManager } from '@/features/basic/modules/definition/flows/definitionFlowManager.ts'
-createModuleFlowRegistry('definition', definitionModuleFlowManager)
+createModuleFlowRegistry('basic', 'definition', definitionModuleFlowManager)
 import { definitionModuleConfig } from '@/features/basic/modules/definition/registries/definitionModuleConfig.ts'
-createModuleRegistry('definition', definitionModuleConfig)
+createModuleRegistry('basic', 'definition', definitionModuleConfig)

@@ -2,6 +2,6 @@ import { createModuleFlowRegistry } from '@/core/classic/modules/moduleCard/flow
 import { createModuleRegistry } from '@/core/classic/modules/moduleCard/factories/moduleRegistry.ts'
 
 import { dictionaryModuleFlowManager } from '@/features/language/modules/dictionary/flows/dictionaryFlowManager.ts'
-createModuleFlowRegistry('dictionary', dictionaryModuleFlowManager)
+createModuleFlowRegistry('language', 'dictionary', dictionaryModuleFlowManager)
 import { dictionaryModuleConfig } from '@/features/language/modules/dictionary/registries/dictionaryModuleConfig.ts'
-createModuleRegistry('dictionary', dictionaryModuleConfig)
+createModuleRegistry('language', 'dictionary', dictionaryModuleConfig)

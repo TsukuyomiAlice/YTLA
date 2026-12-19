@@ -77,9 +77,9 @@ def create_registry_file(base_path, module_type, module_sub_type):
 import {{ createModuleRegistry }} from '@/core/classic/modules/moduleCard/factories/moduleRegistry.ts'
 
 import {{ {module_sub_type}ModuleFlowManager }} from '@/features/{module_type}/modules/{module_sub_type}/flows/{module_sub_type}FlowManager.ts'
-createModuleFlowRegistry('{module_sub_type}', {module_sub_type}ModuleFlowManager)
+createModuleFlowRegistry('{module_type}', '{module_sub_type}', {module_sub_type}ModuleFlowManager)
 import {{ {module_sub_type}ModuleConfig }} from '@/features/{module_type}/modules/{module_sub_type}/registries/{module_sub_type}ModuleConfig.ts'
-createModuleRegistry('{module_sub_type}', {module_sub_type}ModuleConfig)
+createModuleRegistry('{module_type}', '{module_sub_type}', {module_sub_type}ModuleConfig)
 
 '''
 

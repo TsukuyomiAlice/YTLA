@@ -3,6 +3,7 @@
 import json
 
 from ..dao import daoModules
+from ..func import subtypeDiscovery
 from core.classic.frame._type.func.loggerConfig import process_log
 
 
@@ -98,29 +99,31 @@ def activate_module(module_id):
 @process_log
 def module_router(data, mode, module_id=0):
     try:
-        # 必要字段验证
-        required_fields = ['module_sub_type']
-        for field in required_fields:
-            if field not in data:
-                return {'success': False, 'error': f'缺少必要字段: {field}'}
+        if not isinstance(data, dict):
+            return {'success': False, 'error': '请求数据格式无效'}
 
-        # 模组类型校验
-        valid_subtypes = ['time', 'space', 'definition', 'relation', 'interaction',
-                          'sample',
-                          'timer',
-                          'bible', 'meetings', 'userStory', 'prototype', 'vsm',
-                          'dmd', 'whiteboard', 'ganttChart', 'backlog', 'kanban',
-                          'dashboard', 'risk', 'burndownChart', 'property', 'features',
-                          'rating','dictionary','assessment','vocabulary','readings','learning',
-                          'sphere', 'matrix',
-                          'create_card', 'create_module',
-                          'fund_info', 'fund_transaction',
-                          'data_miner', 'data_manager',
-                          'eight_characters', 'plum_yi', 'xiao_liu_ren',
-                          'harness_guide', 'harness_board', 'harness_memory',
-                          'lab_notes']
-        if data['module_sub_type'] not in valid_subtypes:
-            return {'success': False, 'error': f'无效模组类型: {data["module_sub_type"]}'}
+        # 必要字段验证
+        module_sub_type = data.get('module_sub_type')
+        if not module_sub_type:
+            return {'success': False, 'error': '缺少必要字段: module_sub_type'}
+
+        module_type = data.get('module_type')
+        if not module_type:
+            if mode == 'update' and module_id:
+                module_type = daoModules.get_module_type_by_module_id(module_id)
+                if not module_type:
+                    return {'success': False, 'error': f'模组不存在: {module_id}'}
+            else:
+                return {'success': False, 'error': '缺少必要字段: module_type'}
+
+        # 模组类型校验（按 type/subtype 组合键，基于后端目录发现与 settings.ini）
+        if module_sub_type == '_type':
+            return {'success': False, 'error': f'无效模组类型: {module_type}/{module_sub_type}'}
+        subtype_info = subtypeDiscovery.get_module_subtype_info(module_type, module_sub_type)
+        if subtype_info is None:
+            return {'success': False, 'error': f'无效模组类型: {module_type}/{module_sub_type}'}
+        if not subtype_info['availability']:
+            return {'success': False, 'error': f'模组类型不可用: {module_type}/{module_sub_type}'}
 
         # 调用处理逻辑
         success = False

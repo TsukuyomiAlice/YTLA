@@ -4,7 +4,7 @@ from flask import Blueprint, jsonify, request
 from core.classic.frame._type.func.loggerConfig import router_log
 from features.deepseek_harness.modules.harness_board.process import processHarnessBoard as board
 
-harness_board_bp = Blueprint('harness_board', __name__)
+deepseek_harness_harness_board_bp = Blueprint('deepseek_harness_harness_board', __name__)
 
 
 def _json_payload():
@@ -22,12 +22,12 @@ def _handle_exception(exc):
     return jsonify({'success': False, 'message': str(exc)}), 500
 
 
-@harness_board_bp.route('/harness_board/health', methods=['GET'])
+@deepseek_harness_harness_board_bp.route('/harness_board/health', methods=['GET'])
 def health_check():
     return jsonify({'success': True, 'status': 'ok', 'global_board': True})
 
 
-@harness_board_bp.route('/harness_board/board', methods=['GET'])
+@deepseek_harness_harness_board_bp.route('/harness_board/board', methods=['GET'])
 @router_log
 def get_board():
     try:
@@ -36,7 +36,7 @@ def get_board():
         return _handle_exception(exc)
 
 
-@harness_board_bp.route('/harness_board/items', methods=['POST'])
+@deepseek_harness_harness_board_bp.route('/harness_board/items', methods=['POST'])
 @router_log
 def create_item():
     try:
@@ -46,7 +46,7 @@ def create_item():
         return _handle_exception(exc)
 
 
-@harness_board_bp.route('/harness_board/items/<int:item_id>', methods=['GET'])
+@deepseek_harness_harness_board_bp.route('/harness_board/items/<int:item_id>', methods=['GET'])
 @router_log
 def get_item(item_id):
     try:
@@ -55,7 +55,7 @@ def get_item(item_id):
         return _handle_exception(exc)
 
 
-@harness_board_bp.route('/harness_board/items/<int:item_id>', methods=['PATCH'])
+@deepseek_harness_harness_board_bp.route('/harness_board/items/<int:item_id>', methods=['PATCH'])
 @router_log
 def update_item(item_id):
     try:
@@ -65,7 +65,7 @@ def update_item(item_id):
         return _handle_exception(exc)
 
 
-@harness_board_bp.route('/harness_board/items/<int:item_id>/move', methods=['POST'])
+@deepseek_harness_harness_board_bp.route('/harness_board/items/<int:item_id>/move', methods=['POST'])
 @router_log
 def move_item(item_id):
     try:
@@ -75,7 +75,7 @@ def move_item(item_id):
         return _handle_exception(exc)
 
 
-@harness_board_bp.route('/harness_board/items/<int:item_id>/comments', methods=['POST'])
+@deepseek_harness_harness_board_bp.route('/harness_board/items/<int:item_id>/comments', methods=['POST'])
 @router_log
 def add_comment(item_id):
     try:
@@ -85,7 +85,7 @@ def add_comment(item_id):
         return _handle_exception(exc)
 
 
-@harness_board_bp.route('/harness_board/agent/brief', methods=['GET'])
+@deepseek_harness_harness_board_bp.route('/harness_board/agent/brief', methods=['GET'])
 @router_log
 def agent_brief():
     try:
@@ -94,7 +94,7 @@ def agent_brief():
         return _handle_exception(exc)
 
 
-@harness_board_bp.route('/harness_board/agent/events', methods=['GET'])
+@deepseek_harness_harness_board_bp.route('/harness_board/agent/events', methods=['GET'])
 @router_log
 def agent_events():
     try:
@@ -107,7 +107,7 @@ def agent_events():
         return _handle_exception(exc)
 
 
-@harness_board_bp.route('/harness_board/agent/respond', methods=['POST'])
+@deepseek_harness_harness_board_bp.route('/harness_board/agent/respond', methods=['POST'])
 @router_log
 def agent_respond():
     try:
@@ -117,7 +117,7 @@ def agent_respond():
         return _handle_exception(exc)
 
 
-@harness_board_bp.route('/harness_board/agent/idea', methods=['POST'])
+@deepseek_harness_harness_board_bp.route('/harness_board/agent/idea', methods=['POST'])
 @router_log
 def agent_idea():
     try:
@@ -127,7 +127,7 @@ def agent_idea():
         return _handle_exception(exc)
 
 
-@harness_board_bp.route('/harness_board/agent/protocol', methods=['GET'])
+@deepseek_harness_harness_board_bp.route('/harness_board/agent/protocol', methods=['GET'])
 @router_log
 def agent_protocol():
     try:

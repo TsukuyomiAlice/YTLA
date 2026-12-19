@@ -1,7 +1,8 @@
 <template>
   <ModuleFlowNavigator
     ref="flowNavigator"
-    module-type="vocabulary"
+    module-type="language"
+    module-sub-type="vocabulary"
     flow-name="vocabulary-main-steps"
     frame-type="main"
     @next-step="handleNext"

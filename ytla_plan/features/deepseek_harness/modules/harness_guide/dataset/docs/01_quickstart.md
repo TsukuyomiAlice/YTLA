@@ -28,7 +28,7 @@ card subtype: expiry_reminder
 
 三个规则要记住：
 
-- `module_sub_type` 必须全局唯一，因为前端模块注册表以它为键；
+- `(feature type, module_sub_type)` 组合键必须唯一；不同 feature 可以复用同一个 subtype，但当前 feature 下不能重复；
 - 目录名和 Python 包名不能用连字符、空格或中文；
 - 中文显示名放在 locale JSON 里，不要拿来当目录名。
 
@@ -58,14 +58,13 @@ ytla_plan/features/home_inventory/modules/item_tracker/
 ytla_plan_vue/src/features/home_inventory/modules/item_tracker/
 ```
 
-第一次生成具体 subtype 时，父级 `_type` 会自动建立。后端主要生成目录、`__init__.py` 和文档占位；前端会生成空的 Main/Sub 组件、FlowManager、ModuleConfig、registry、service 和 store。
+第一次生成具体 subtype 时，父级 `_type` 会自动建立。后端主要生成目录、`__init__.py`、文档占位和 `utils/settings.ini`（新 subtype 默认 `AVAILABILITY=TRUE`，并同步父级 `_type` 的汇总值）；前端会生成空的 Main/Sub 组件、FlowManager、ModuleConfig、registry（组合键写法）、service 和 store。
 
 脚手架不会生成：
 
 - 真正可用的 route 和 process；
 - 数据库表；
-- 业务组件逻辑；
-- 后端 subtype 白名单。
+- 业务组件逻辑。
 
 如果之后还要 Card，再以 `structure: "cards"` 调用一次。
 
@@ -99,13 +98,18 @@ ytla_plan_vue/src/features/home_inventory/modules/item_tracker/locales/zh.json
 }
 ```
 
-再把 `item_tracker` 加进后端白名单：
+后端不再维护手写白名单。添加 Module 时，后端按 `(type, subtype)` 从 `features/<type>/modules/<subtype>/` 自动发现，并读取该目录的：
 
 ```text
-ytla_plan/core/classic/modules/module/process/processModules.py
+ytla_plan/features/<type>/modules/<subtype>/utils/settings.ini
 ```
 
-`valid_subtypes` 是手写的。前端注册表能看到 Module，不代表后端允许添加。重启后端并刷新前端后，去“计划 → 添加模组”确认能看到这条线。
+```ini
+[settings]
+AVAILABILITY=TRUE
+```
+
+scaffold 会为新 subtype 自动写入 `AVAILABILITY=TRUE`，并把父级 `_type/utils/settings.ini` 汇总为其下任一 subtype 是否为 TRUE。`_type` 本身永远不会进入可添加列表；缺失 `settings.ini` 的 subtype 按不可用处理。重启后端并刷新前端后，去“计划 → 添加模组”确认能看到这条线。
 
 ## 第五步：做后端纵切
 
@@ -158,7 +162,7 @@ const planId = processStore.belongPlanId
 const moduleId = processStore.moduleId
 ```
 
-不要写死 `plan_id` 或 `module_id`。注册表文件是自动扫描的，不需要在 `main.ts` 里手动 import。模块的 `moduleType` 必须等于 feature 名，`moduleSubType` 必须等于 subtype。
+不要写死 `plan_id` 或 `module_id`。注册表文件是自动扫描的，不需要在 `main.ts` 里手动 import。模块的 `moduleType` 必须等于 feature 名，`moduleSubType` 必须等于 subtype，registry 和 flow 都使用 `(moduleType, moduleSubType)` 组合键。
 
 最后运行：
 

@@ -2,6 +2,7 @@ import { shallowReactive, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { usePlanCardStore } from '@/core/classic/plans/planCard/stores/planCardStore.ts'
 import { getModuleConfig } from '@/core/classic/modules/moduleCard/factories/moduleRegistry.ts'
+import { resolveModuleIdentity } from '@/core/classic/modules/moduleCard/definitions/moduleTypes.ts'
 
 import { type PanelContentState, usePersistence } from '@/core/classic/frame/persistence/composables/usePersistence.ts'
 import { useModuleCardStore } from '@/core/classic/modules/moduleCard/stores/moduleCardStore.ts'
@@ -14,27 +15,39 @@ export const usePanelStore = defineStore('panel', {
 
     activePanel: 'plan_manage',
     activeModuleId: 'planManage',
-    activeModuleSubType: 'planManage'
+    activeModuleType: 'planManage',
+    activeModuleSubType: 'planManager'
   }),
 
   actions: {
     // 初始化面板模块状态
-    initializeModuleState(panel: string, moduleIdentifier: any) {
+    initializeModuleState(panel: string, moduleIdentifier: any, moduleType?: string, moduleSubType?: string) {
       if (!this.contentStates.has(panel)) {
         this.contentStates.set(panel, new Map())
       }
       const panelModules = this.contentStates.get(panel)!
       if (!panelModules.has(moduleIdentifier)) {
-        panelModules.set(moduleIdentifier, this.loadPersistedState(panel, moduleIdentifier))
+        panelModules.set(
+          moduleIdentifier,
+          this.loadPersistedState(panel, moduleIdentifier, moduleType, moduleSubType)
+        )
       }
     },
 
     // 加载持久化状态
-    loadPersistedState(panel: string, moduleIdentifier: any): PanelContentState {
-      const moduleConfig = getModuleConfig(this.activeModuleSubType)
+    loadPersistedState(
+      panel: string,
+      moduleIdentifier: any,
+      moduleType?: string,
+      moduleSubType?: string
+    ): PanelContentState {
+      const resolvedType = moduleType || this.activeModuleType
+      const resolvedSubType = moduleSubType || this.activeModuleSubType
+      const moduleConfig = getModuleConfig(resolvedType, resolvedSubType)
       const defaultState = {
         displayMode: moduleConfig?.displayMode || 1,
-        moduleType: this.activeModuleSubType,
+        moduleType: resolvedType,
+        moduleSubType: resolvedSubType,
         globalFrame: { currentStep: 0, componentState: {} },
         mainFrame: { currentStep: 0, componentState: {} },
         subFrame: { currentStep: 0, componentState: {} }
@@ -43,7 +56,7 @@ export const usePanelStore = defineStore('panel', {
       // 处理计划管理模块
       if (panel === 'plan_manage') {
         const persisted = getPersistence('plans', 'plan_manage')
-        return persisted?.modules[moduleIdentifier] || persisted?.modules['planManage']
+        return persisted?.modules[moduleIdentifier] || persisted?.modules['planManage'] || defaultState
       }
 
       // 处理具体计划模块
@@ -56,11 +69,12 @@ export const usePanelStore = defineStore('panel', {
       return defaultState
     },
 
-    createDefaultPanelState(moduleSubType: string) {
-      const moduleConfig = getModuleConfig(moduleSubType)
+    createDefaultPanelState(moduleType: string, moduleSubType: string) {
+      const moduleConfig = getModuleConfig(moduleType, moduleSubType)
       return {
         displayMode: moduleConfig?.displayMode || 1,
-        moduleType: moduleSubType,
+        moduleType: moduleType,
+        moduleSubType: moduleSubType,
         globalFrame: { currentStep: 0, componentState: {} },
         mainFrame: { currentStep: 0, componentState: {} },
         subFrame: { currentStep: 0, componentState: {} }
@@ -71,8 +85,9 @@ export const usePanelStore = defineStore('panel', {
     persistCurrentModule() {
       const panel = this.activePanel
       const moduleId = this.activeModuleId
-      const moduleType = this.activeModuleSubType
-      const state = this.getCurrentState() || this.createDefaultPanelState(moduleType)
+      const moduleType = this.activeModuleType
+      const moduleSubType = this.activeModuleSubType
+      const state = this.getCurrentState() || this.createDefaultPanelState(moduleType, moduleSubType)
 
       if (panel === 'plan_manage') {
         const current = getPersistence('plans', 'plan_manage') || { modules: {} }
@@ -110,21 +125,14 @@ export const usePanelStore = defineStore('panel', {
     },
 
     // 切换面板
-    switchPanel(panel: string, moduleId: 'planManage' | 'welcome' | 'settings' | 'planDashboard' | 'addModule' | number, moduleType?: string) {
+    switchPanel(panel: string, moduleId: string | number, moduleType?: string, moduleSubType?: string) {
       const moduleStore = useModuleCardStore()
 
       this.persistCurrentModule()
 
-      this.activeModuleSubType = typeof moduleId === 'string' ?
-        moduleId :
-        (() => {
-          const module = moduleStore.modules.find(m => m.module_id === moduleId)
-          return module?.module_sub_type || moduleId.toString()
-        })()
-
-      // 新增：从持久化数据加载目标面板状态
+      const identity = resolveModuleIdentity(moduleId, moduleStore.modules, moduleType, moduleSubType)
       const targetModuleId = moduleId.toString()
-      this.initializeModuleState(panel, targetModuleId)
+      this.initializeModuleState(panel, targetModuleId, identity.moduleType, identity.moduleSubType)
 
       // 获取目标模块的持久化状态
       const persistedState = this.contentStates.get(panel)?.get(targetModuleId)
@@ -132,24 +140,28 @@ export const usePanelStore = defineStore('panel', {
       // 更新当前状态
       this.activePanel = panel
       this.activeModuleId = targetModuleId
-      if (moduleType) {
-        this.activeModuleSubType = moduleType
-      }
+      this.activeModuleType = identity.moduleType
+      this.activeModuleSubType = identity.moduleSubType
 
       // 新增：同步框架步骤状态
       if (persistedState) {
-        this.contentStates.get(panel)?.set(targetModuleId, persistedState)
+        const normalizedState = {
+          ...persistedState,
+          moduleType: persistedState.moduleType || identity.moduleType,
+          moduleSubType: persistedState.moduleSubType || identity.moduleSubType
+        }
+        this.contentStates.get(panel)?.set(targetModuleId, normalizedState)
 
         this.$forceUpdate();
 
         // 触发框架组件重新渲染
         this.updateFrameState('main', {
-          step: persistedState.mainFrame?.currentStep ?? 0,
-          state: persistedState.mainFrame?.componentState
+          step: normalizedState.mainFrame?.currentStep ?? 0,
+          state: normalizedState.mainFrame?.componentState
         })
         this.updateFrameState('sub', {
-          step: persistedState.subFrame?.currentStep ?? 0,
-          state: persistedState.subFrame?.componentState
+          step: normalizedState.subFrame?.currentStep ?? 0,
+          state: normalizedState.subFrame?.componentState
         })
       }
       this.persistCurrentModule()
@@ -177,7 +189,8 @@ export const usePanelStore = defineStore('panel', {
 
       const currentState = panelStates.get(currentModule) || {
         displayMode: 7,
-        moduleType: 'planDashBoard',
+        moduleType: this.activeModuleType || 'planManage',
+        moduleSubType: this.activeModuleSubType || 'planDashboard',
         globalFrame: { currentStep: 0, componentState: {} },
         mainFrame: { currentStep: 0, componentState: {} },
         subFrame: { currentStep: 0, componentState: {} }

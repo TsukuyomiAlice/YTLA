@@ -96,7 +96,7 @@ ModuleFlowManager
 }
 from
 '@/features/[模块类型]/modules/[子类型]/flows/[子类型]FlowManager.ts'
-createModuleFlowRegistry('[子类型]', [子类型]
+createModuleFlowRegistry('[模块类型]', '[子类型]', [子类型]
 ModuleFlowManager
 )
 import {
@@ -106,7 +106,7 @@ ModuleConfig
 }
 from
 '@/features/[模块类型]/modules/[子类型]/registries/[子类型]ModuleConfig.ts'
-createModuleRegistry('[子类型]', [子类型]
+createModuleRegistry('[模块类型]', '[子类型]', [子类型]
 ModuleConfig
 )
 ```

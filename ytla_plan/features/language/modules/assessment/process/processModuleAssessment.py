@@ -84,7 +84,7 @@ import random
 from core.classic.modules.module.dao import daoModules, daoModulePersistence
 from core.classic.frame._type.func.loggerConfig import process_log
 from core.classic.frame.router.instance.instanceProcessToRoutes import Response
-from features.linguisticEnglish.modules.assessment.dao import daoModuleAssessmentCefr
+from features.language.modules.assessment.dao import daoModuleAssessmentCefr
 
 assessment_sheet = {
     "record_id": 0,
@@ -409,7 +409,7 @@ def collect_vocabulary(plan_id, vocabulary_module_id, sheet):
 
     # Calling processModuleVocabulary
     if vocabulary:
-        from features.linguisticEnglish.modules.vocabulary.process import processModuleVocabulary
+        from features.language.modules.vocabulary.process import processModuleVocabulary
         processModuleVocabulary.create_new_vocabulary_book(plan_id, vocabulary_module_id, 'Ann', vocabulary)
 
 

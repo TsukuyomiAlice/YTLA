@@ -1,17 +1,18 @@
 import type { ModuleFlowManager } from '@/core/classic/frame/main/definitions/flowManagerTypes.ts'
-import type { ModuleSubType } from '@/core/classic/modules/moduleCard/definitions/moduleTypes.ts'
+import { createModuleKey, type ModuleType, type ModuleSubType } from '@/core/classic/modules/moduleCard/definitions/moduleTypes.ts'
 
-const flowModuleManagers = new Map<ModuleSubType, ModuleFlowManager>()
+const flowModuleManagers = new Map<string, ModuleFlowManager>()
 
 export function createModuleFlowRegistry (
+  moduleType: ModuleType,
   moduleSubType: ModuleSubType,
   manager: ModuleFlowManager
 ) {
-  flowModuleManagers.set(moduleSubType, manager)
+  flowModuleManagers.set(createModuleKey(moduleType, moduleSubType), manager)
 }
 
-export function getModuleFlowManager(moduleSubType: ModuleSubType): ModuleFlowManager | undefined {
-  return flowModuleManagers.get(moduleSubType)
+export function getModuleFlowManager(moduleType: ModuleType, moduleSubType: ModuleSubType): ModuleFlowManager | undefined {
+  return flowModuleManagers.get(createModuleKey(moduleType, moduleSubType))
 }
 
 export function getDefaultModuleFlowManager(): ModuleFlowManager {

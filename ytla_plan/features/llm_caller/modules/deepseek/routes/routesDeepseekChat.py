@@ -7,10 +7,10 @@ from flask import Blueprint, request, jsonify
 from ..caller.callerDeepseekChat import chat
 from ..instance.instanceDeepseekTypes import ChatMessage, dict_to_chat_messages
 
-deepseek_chat_bp = Blueprint('deepseek_chat', __name__)
+llm_caller_deepseek_bp = Blueprint('llm_caller_deepseek', __name__)
 
 
-@deepseek_chat_bp.route('/health', methods=['GET'])
+@llm_caller_deepseek_bp.route('/health', methods=['GET'])
 def health_check():
     """
     Health check endpoint for the DeepSeek chat API.
@@ -21,7 +21,7 @@ def health_check():
     return jsonify({"status": "ok"}), 200
 
 
-@deepseek_chat_bp.route('/chat', methods=['POST'])
+@llm_caller_deepseek_bp.route('/chat', methods=['POST'])
 def deepseek_chat():
     """
     Endpoint for sending chat requests to DeepSeek models.

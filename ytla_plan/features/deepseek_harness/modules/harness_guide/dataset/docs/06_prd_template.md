@@ -81,4 +81,4 @@
 - API 和数据范围先于 UI；
 - 如果数据隔离选择错了，后面改动的成本很高；
 - 标题里的 feature 和 module 必须与目录名一致；
-- 生成脚手架前，先确认没有同名的 module subtype。
+- 生成脚手架前，先确认当前 feature 下没有同名的 module subtype（不同 feature 允许复用同名 subtype）。

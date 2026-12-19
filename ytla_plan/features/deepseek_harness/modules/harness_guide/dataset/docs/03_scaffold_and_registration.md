@@ -51,7 +51,7 @@ modules/_type/locales/en.json
 
 ## 前端和 CARD 注册要注意
 
-Module 的具体 `registries.ts` 会同时登记 `createModuleRegistry` 和 `createModuleFlowRegistry`，通常不需要手改。
+Module 的具体 `registries.ts` 会以 `(moduleType, moduleSubType)` 组合键同时登记 `createModuleRegistry` 和 `createModuleFlowRegistry`，通常不需要手改。
 
 Card 不一样。生成器生成的：
 
@@ -68,11 +68,22 @@ cards/_type/registries/registries.ts
 
 Card 的 `Type` 是 feature 名，`subType` 是 card 名。Card 本身是全局的，不隶属 Plan，不要假设它有 `plan_id`。
 
-## 后端为什么要手改白名单
+## 后端 subtype 自动发现与 AVAILABILITY
 
-`processModules.py` 里有一份硬编码的 `valid_subtypes`。添加 Module 时，后端只接受这个列表里的 subtype。前端注册表能显示，不代表后端能添加。
+后端不再维护硬编码的 `valid_subtypes`。添加 Module 时，后端扫描 `ytla_plan/features/<type>/modules/<subtype>/`，要求目录是一个有效的 Python 包（含 `__init__.py`），并读取 `utils/settings.ini`：
 
-新 subtype 必须手动追加。也正因为它是手写的，现有列表和实际模块可能已经出现漂移。长期更好的方案是从模块发现或配置生成白名单；在框架改好之前，这是一次新开 feature 必须记住的 core 侵入点。
+```ini
+[settings]
+AVAILABILITY=TRUE
+```
+
+- 新 subtype 由 scaffold 自动写入 `AVAILABILITY=TRUE`；
+- 父级 `_type/utils/settings.ini` 由其下任一 subtype 是否为 TRUE 汇总；
+- `_type` 永远不会进入可添加列表；
+- 缺失 `settings.ini` 的 subtype 按不可用处理并记录告警；
+- 同一个 `(type, subtype)` 组合重复时报错，不同 type 可以复用同名 subtype。
+
+结果在进程内首次校验时计算并缓存。前端注册表能看到 Module，不代表后端一定允许添加，仍要检查目录、Python 包与 `settings.ini`。
 
 ## 哪些地方不用手改
 

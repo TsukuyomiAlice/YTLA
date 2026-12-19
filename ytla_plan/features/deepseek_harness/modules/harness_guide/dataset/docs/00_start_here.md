@@ -35,7 +35,7 @@
 - 后端只读这些 Markdown 文件并提供接口；
 - 前端负责分组、检索、阅读和规划。
 
-新增 feature 时，可以把这里当成参考实现，但不要把 `harness_guide` 的模块名当成模板变量直接复制。模块 subtype 是全局唯一的。
+新增 feature 时，可以把这里当成参考实现，但不要把 `harness_guide` 的模块名当成模板变量直接复制。Module 由 `(feature type, subtype)` 组合键标识，同一个 subtype 可以存在于不同 feature 下，但同一个组合必须唯一。
 
 ## 一句话原则
 

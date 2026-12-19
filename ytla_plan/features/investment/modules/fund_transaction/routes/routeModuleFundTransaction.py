@@ -3,10 +3,10 @@ from flask import Blueprint, jsonify, request
 from core.classic.frame._type.func.loggerConfig import router_log
 from features.investment.modules.fund_transaction.process import processModuleFundTransaction
 
-fund_transaction_bp = Blueprint('fund_transaction', __name__)
+investment_fund_transaction_bp = Blueprint('investment_fund_transaction', __name__)
 
 
-@fund_transaction_bp.route('/fund_transaction/analysis', methods=['POST'])
+@investment_fund_transaction_bp.route('/fund_transaction/analysis', methods=['POST'])
 @router_log
 def get_transaction_analysis():
     """获取基金交易分析数据"""
@@ -20,7 +20,7 @@ def get_transaction_analysis():
     return jsonify({'success': res.success, 'data': res.data, 'message': res.msg}), res.code
 
 
-@fund_transaction_bp.route('/fund_transaction/transactions', methods=['POST'])
+@investment_fund_transaction_bp.route('/fund_transaction/transactions', methods=['POST'])
 @router_log
 def get_transactions():
     data = request.json
@@ -33,7 +33,7 @@ def get_transactions():
     return jsonify({'success': res.success, 'data': res.data, 'message': res.msg}), res.code
 
 
-@fund_transaction_bp.route('/fund_transaction/transaction', methods=['POST'])
+@investment_fund_transaction_bp.route('/fund_transaction/transaction', methods=['POST'])
 @router_log
 def get_transaction():
     data = request.json
@@ -46,7 +46,7 @@ def get_transaction():
     return jsonify({'success': res.success, 'data': res.data, 'message': res.msg}), res.code
 
 
-@fund_transaction_bp.route('/fund_transaction/add', methods=['POST'])
+@investment_fund_transaction_bp.route('/fund_transaction/add', methods=['POST'])
 @router_log
 def add_transaction():
     data = request.json
@@ -69,7 +69,7 @@ def add_transaction():
     return jsonify({'success': res.success, 'data': res.data, 'message': res.msg}), res.code
 
 
-@fund_transaction_bp.route('/fund_transaction/update', methods=['POST'])
+@investment_fund_transaction_bp.route('/fund_transaction/update', methods=['POST'])
 @router_log
 def update_transaction():
     data = request.json
@@ -94,7 +94,7 @@ def update_transaction():
     return jsonify({'success': res.success, 'data': res.data, 'message': res.msg}), res.code
 
 
-@fund_transaction_bp.route('/fund_transaction/delete', methods=['POST'])
+@investment_fund_transaction_bp.route('/fund_transaction/delete', methods=['POST'])
 @router_log
 def delete_transaction():
     data = request.json

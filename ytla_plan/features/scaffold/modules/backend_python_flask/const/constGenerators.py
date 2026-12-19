@@ -16,4 +16,5 @@ generators = [
     ("processGenerateSchedule", "generate_schedule"),
     ("processGenerateScript", "generate_script"),
     ("processGenerateUtils", "generate_utils"),
+    ("processGenerateSettings", "generate_settings"),
 ]
