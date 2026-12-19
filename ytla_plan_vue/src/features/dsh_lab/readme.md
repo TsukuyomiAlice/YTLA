@@ -1,0 +1,43 @@
+<p>
+ 语言
+ <a href="./documents/readme/zh-CN/readme.md"> 简体中文 </a>
+ <a href="./documents/readme/en-US/readme.md"> English </a>
+</p>
+
+# dsh_lab
+
+### YTLA应用
+
+### DeepSeek Harness
+
+version 1.0
+
+前端语言及开发框架: Vue3, typescript  
+适用YTLA core版本: **classic**  
+文件更新日期: 2026-12-19
+
+## 概念
+
+`dsh_lab`（界面显示名 **DSH_lab**）是 DeepSeek Harness 自己的实验区。
+前端代码全部位于 `src/features/dsh_lab/`，通过 `registries.ts` 自动加载。
+
+当前包含模块：
+
+- `lab_notes`（实验笔记）：DSH 的全局实验记录本。
+
+## 应用包目录
+
+```text
+src/features/dsh_lab/
+├─ modules/
+│  ├─ _type/           分类显示名与图标
+│  └─ lab_notes/       实验笔记模块的前端
+├─ documents/          文档
+└─ readme.md
+```
+
+## 变更记录
+
+### 2026-12-19
+- 新建 `dsh_lab` feature（显示名 `DSH_lab`）
+- 加入 `lab_notes` 模块前端

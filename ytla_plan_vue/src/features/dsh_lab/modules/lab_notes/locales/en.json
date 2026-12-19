@@ -1,0 +1,78 @@
+{
+  "subtype_name": "Lab Notes",
+  "subtype_description": "DSH Lab's global notebook for hypotheses, experiments, observations, and next steps",
+  "statuses": {
+    "spark": "Spark",
+    "running": "Running",
+    "parked": "Parked",
+    "done": "Archived"
+  },
+  "common": {
+    "retry": "Retry"
+  },
+  "main": {
+    "eyebrow": "DSH_lab · Lab Notebook",
+    "title": "Lab Notes",
+    "subtitle": "DSH's own workbench: capture sparks, attempts, and observations first, then let them grow into experiments.",
+    "stats": {
+      "total": "All notes",
+      "spark": "Sparks",
+      "running": "Running",
+      "done": "Archived"
+    },
+    "filter_all": "All",
+    "search_placeholder": "Search title, body, or tags",
+    "refresh": "Refresh",
+    "new_note": "New note",
+    "loading": "Loading lab notes...",
+    "empty_title": "The workbench is quiet",
+    "empty_hint": "Write down a first hypothesis, or leave a spark to pick up later.",
+    "empty_action": "Write the first note",
+    "no_match": "No notes match the current filter.",
+    "updated_at": "Updated {time}"
+  },
+  "side": {
+    "eyebrow": "Lab Notebook",
+    "home": {
+      "title": "Workbench",
+      "subtitle": "Capture a hypothesis, an attempt, or an idea that is not fully formed yet.",
+      "new": "New note",
+      "recent": "Recent notes",
+      "empty": "No notes yet.",
+      "loading": "Loading lab notes..."
+    },
+    "form": {
+      "new_title": "Write a new note",
+      "edit_title": "Edit this note",
+      "new_subtitle": "Use the title to say what you are trying, and the body for process and findings.",
+      "edit_subtitle": "Saving replaces the previous version of this note.",
+      "title_label": "Title",
+      "title_placeholder": "e.g. Add a tag filter to lab_notes",
+      "status_label": "Status",
+      "tags_label": "Tags",
+      "tags_placeholder": "Comma separated, e.g. idea, backend",
+      "body_label": "Body / experiment log",
+      "body_placeholder": "Write the hypothesis, steps, observations, and next step.",
+      "save_new": "Create note",
+      "save_edit": "Save changes",
+      "saving": "Saving...",
+      "cancel": "Cancel"
+    },
+    "detail": {
+      "eyebrow": "Lab Note",
+      "edit": "Edit",
+      "delete": "Delete",
+      "deleting": "Deleting...",
+      "delete_confirm": "Delete this lab note?",
+      "created": "Created",
+      "updated": "Updated",
+      "tags": "Tags",
+      "no_body": "This note has no body yet.",
+      "back": "Back to workbench"
+    },
+    "states": {
+      "empty": "Pick a note from the main view, or create a new one.",
+      "loading": "Loading..."
+    }
+  }
+}
