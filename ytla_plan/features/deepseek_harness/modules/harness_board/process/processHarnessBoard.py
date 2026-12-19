@@ -5,6 +5,7 @@ The module deliberately has no plan_id or module_id parameter. All callers
 share one database and one board. See utils/config_database_sqlite.py.
 """
 
+import json
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -122,6 +123,56 @@ def _normalize_comment(row: dict) -> dict:
     }
 
 
+def _actor(value, default: str = "human") -> str:
+    if value is None or value == "":
+        return default
+    if not isinstance(value, str) or value not in const.AUTHORS:
+        raise BoardValidationError(f"actor 必须是 {', '.join(const.AUTHORS)} 之一")
+    return value
+
+
+def _record_event(
+    item_id: int,
+    event_type: str,
+    actor: str,
+    detail: dict | None = None,
+    created_at: str | None = None,
+) -> dict:
+    if event_type not in const.EVENT_TYPES:
+        raise BoardValidationError(f"未知事件类型：{event_type}")
+    event = {
+        "event_id": dao.add_event(
+            item_id,
+            event_type,
+            _actor(actor),
+            json.dumps(detail or {}, ensure_ascii=False),
+            created_at or _now(),
+        ),
+        "item_id": item_id,
+        "event_type": event_type,
+        "actor": actor,
+        "detail": detail or {},
+        "created_at": created_at or _now(),
+    }
+    return event
+
+
+def _normalize_event(row: dict) -> dict:
+    detail = row.get("DETAIL") or "{}"
+    try:
+        detail_value = json.loads(detail)
+    except (TypeError, ValueError):
+        detail_value = {"raw": detail}
+    return {
+        "event_id": row.get("EVENT_ID"),
+        "item_id": row.get("ITEM_ID"),
+        "event_type": row.get("EVENT_TYPE"),
+        "actor": row.get("ACTOR"),
+        "detail": detail_value,
+        "created_at": row.get("CREATED_AT"),
+    }
+
+
 def _item_with_comments(item_id: int) -> dict:
     row = dao.get_item(item_id)
     if not row:
@@ -192,6 +243,40 @@ def get_item(item_id: int) -> dict:
     return _item_with_comments(_item_id(item_id))
 
 
+def _nonnegative_int(value, label: str, default: int, maximum: int | None = None) -> int:
+    if value is None or value == "":
+        return default
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        raise BoardValidationError(f"{label} 必须是整数")
+    if number < 0:
+        raise BoardValidationError(f"{label} 不能小于 0")
+    if maximum is not None and number > maximum:
+        raise BoardValidationError(f"{label} 不能大于 {maximum}")
+    return number
+
+
+def get_events(after_event_id=0, limit=100) -> dict:
+    after = _nonnegative_int(after_event_id, "after", 0)
+    limit = _nonnegative_int(limit, "limit", 100, 500)
+    if limit == 0:
+        events = []
+    else:
+        events = [
+            _normalize_event(row)
+            for row in dao.list_events(after, limit)
+        ]
+    latest = dao.latest_event_id()
+    last_id = events[-1]["event_id"] if events else after
+    return {
+        "events": events,
+        "cursor": last_id,
+        "latest_event_id": latest,
+        "has_more": latest > last_id,
+    }
+
+
 def create_item(payload: dict) -> dict:
     if not isinstance(payload, dict):
         raise BoardValidationError("请求体必须是 JSON 对象")
@@ -222,6 +307,18 @@ def create_item(payload: dict) -> dict:
         "completed_at": None,
     }
     item_id = dao.create_item(record)
+    _record_event(
+        item_id,
+        "item_created",
+        record["author"],
+        {
+            "title": title,
+            "kind": kind,
+            "status": record["status"],
+            "waiting_on": waiting_on,
+        },
+        now,
+    )
     return _item_with_comments(item_id)
 
 
@@ -250,22 +347,42 @@ def update_item(item_id: int, payload: dict) -> dict:
 
     updates["updated_at"] = _now()
     dao.update_item(item_id, updates)
+    _record_event(
+        item_id,
+        "item_updated",
+        "human",
+        {"fields": sorted(field for field in updates if field != "updated_at")},
+        updates["updated_at"],
+    )
     return _item_with_comments(item_id)
 
 
-def move_item(item_id: int, payload: dict) -> dict:
+def move_item(item_id: int, payload: dict, actor: str = "human") -> dict:
     if not isinstance(payload, dict):
         raise BoardValidationError("请求体必须是 JSON 对象")
     item_id = _item_id(item_id)
-    if not dao.get_item(item_id):
+    current = dao.get_item(item_id)
+    if not current:
         raise BoardNotFoundError(f"看板条目不存在：{item_id}")
 
+    actor = _actor(actor)
     status = _enum(payload.get("status"), "status", const.STATUS_KEYS)
     now = _now()
     waiting_on = const.DEFAULT_WAITING_BY_STATUS[status]
     completed_at = now if status == "done" else None
     sort_order = dao.next_sort_order(status)
     dao.move_item(item_id, status, waiting_on, sort_order, now, completed_at)
+    _record_event(
+        item_id,
+        "item_moved",
+        actor,
+        {
+            "from_status": current.get("STATUS"),
+            "to_status": status,
+            "waiting_on": waiting_on,
+        },
+        now,
+    )
     return _item_with_comments(item_id)
 
 
@@ -289,6 +406,18 @@ def add_comment(item_id: int, payload: dict) -> dict:
             dao.touch_item(item_id, now)
     else:
         dao.touch_item(item_id, now)
+
+    _record_event(
+        item_id,
+        "comment_added",
+        "human",
+        {
+            "comment_id": comment_id,
+            "notify_agent": notify_agent,
+            "status": current.get("STATUS"),
+        },
+        now,
+    )
 
     comment = {
         "comment_id": comment_id,
@@ -324,6 +453,24 @@ def agent_respond(payload: dict) -> dict:
         dao.next_sort_order(status),
         now,
         completion,
+    )
+    _record_event(
+        item_id,
+        "comment_added",
+        "deepseek_harness",
+        {"comment_id": comment_id, "status": status},
+        now,
+    )
+    _record_event(
+        item_id,
+        "item_moved",
+        "deepseek_harness",
+        {
+            "from_status": current.get("STATUS"),
+            "to_status": status,
+            "waiting_on": waiting_on,
+        },
+        now,
     )
 
     comment = {
@@ -362,6 +509,18 @@ def agent_idea(payload: dict) -> dict:
         "completed_at": None,
     }
     item_id = dao.create_item(record)
+    _record_event(
+        item_id,
+        "item_created",
+        "deepseek_harness",
+        {
+            "title": title,
+            "kind": "idea",
+            "status": "review",
+            "waiting_on": "human",
+        },
+        now,
+    )
     return _item_with_comments(item_id)
 
 

@@ -33,11 +33,25 @@ version 1.0
 - `HARNESS_BOARD_META`
 - `HARNESS_BOARD_ITEMS`
 - `HARNESS_BOARD_COMMENTS`
+- `HARNESS_BOARD_EVENTS`
 
 所有读写都通过后端 process 层；HTTP 接口和 CLI 复用同一套逻辑。
+
+## 自动 Watcher
+
+事件表中的 `actor` 区分 `human` 和 `deepseek_harness`。`scriptHarnessBoardWatcher.py` 通过 `GET /harness_board/agent/events` 增量消费人类事件，调用 DSH headless 处理。
+
+- 普通更新：只读读代码并回应；
+- 人类把卡片移入 `doing`：允许修改文件并执行任务；
+- 完整规则见 `dataset/watcher_protocol.md`。
 
 ## 变更记录
 
 ### 2026-12-18
 - 新建 Module
 - 实现全局 SQLite 看板与 Agent 自服务能力
+
+### 2026-12-19
+- 增加事件表与增量事件 API
+- 增加 DSH headless Watcher
+- 人类移入 `doing` 成为执行许可

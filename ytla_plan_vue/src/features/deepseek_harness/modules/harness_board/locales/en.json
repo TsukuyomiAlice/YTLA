@@ -43,7 +43,7 @@
     "lane_hints": {
       "inbox": "New requests and ideas waiting to be read",
       "planned": "Accepted, ready to start",
-      "doing": "In progress",
+      "doing": "In progress; moving here authorizes Harness to execute",
       "review": "Waiting for the other side",
       "done": "Finished"
     },

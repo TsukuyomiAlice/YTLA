@@ -181,6 +181,20 @@ python ytla_plan/features/deepseek_harness/modules/harness_board/script/scriptHa
 python ytla_plan/features/deepseek_harness/modules/harness_board/script/scriptHarnessBoardAgent.py move --id 12 --status planned
 ```
 
+读取事件流：
+
+```http
+GET /harness_board/agent/events?after=0&limit=100
+```
+
+CLI：
+
+```text
+python ytla_plan/features/deepseek_harness/modules/harness_board/script/scriptHarnessBoardAgent.py events --after 0 --limit 100
+```
+
+事件包含 `event_id`、`item_id`、`event_type`、`actor`、`detail` 和 `created_at`。自动 Watcher 通过它监听人类更新。
+
 ## 8. DeepSeek 每次接手时的最小流程
 
 0. 先读 Harness Memory 的 `HANDOFF.md`（`modules/harness_memory/dataset/handoff/HANDOFF.md`），确认上一段会话停在哪里；再读 `MEMORY_PROTOCOL.md`；
@@ -197,8 +211,23 @@ python ytla_plan/features/deepseek_harness/modules/harness_board/script/scriptHa
 - 不要用 `human` 身份创建自己的回应。
 - 不要在没有证据时把条目移入 `done`。
 - 不要覆盖人类对标题、正文或状态的修改；需要变更时先在评论里说明。
+- 如果自动 Watcher 正在运行：人类把卡片移入 `doing` 是执行许可；不要把这个动作当成普通评论处理。
 
-## 10. 设计取舍
+## 10. 自动 Watcher
+
+完整的 Watcher 约定见 `watcher_protocol.md`。
+
+要点：
+
+- 所有人类事件都会触发 Watcher，包括新卡片、编辑、评论、状态移动；
+- Agent 自己的事件不会被回环处理；
+- 普通事件先进入只读分析阶段，DSH headless 读代码后写回回应；
+- 人类把卡片移入 `doing` 表示允许执行；
+- 执行阶段才使用 `workspace-write`，并且由 Watcher 统一写回看板；
+- Watcher 有独立游标、锁和日志，不直接改看板表；
+- 自动执行不负责 commit/push，除非人类在卡片里明确要求。
+
+## 11. 设计取舍
 
 选择 SQLite 而不是 JSON：
 
