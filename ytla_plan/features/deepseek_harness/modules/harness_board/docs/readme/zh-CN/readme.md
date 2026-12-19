@@ -43,6 +43,7 @@ version 1.0
 
 - 普通更新：只读读代码并回应；
 - 人类把卡片移入 `doing`：允许修改文件并执行任务；
+- 每日 idea：Asia/Shanghai 09:00 后只读生成最多 3 条结构化 idea，由 Watcher 调用 `agent/idea` 建卡；
 - 完整规则见 `dataset/watcher_protocol.md`。
 
 ## 变更记录
@@ -55,3 +56,4 @@ version 1.0
 - 增加事件表与增量事件 API
 - 增加 DSH headless Watcher
 - 人类移入 `doing` 成为执行许可
+- 增加每日 idea 阶段与配额状态持久化

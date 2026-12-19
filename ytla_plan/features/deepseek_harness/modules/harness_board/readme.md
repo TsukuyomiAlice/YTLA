@@ -67,7 +67,7 @@ harness_board/
 start_harness_watcher.bat
 ```
 
-Watcher 监听所有人类事件；普通更新先只读读代码并回应，人类把卡片移入 `doing` 后才以 `workspace-write` 执行任务。
+Watcher 监听所有人类事件；普通更新先只读读代码并回应，人类把卡片移入 `doing` 后才以 `workspace-write` 执行任务。每天 Asia/Shanghai 09:00 后还会以只读模式生成当天最多 3 条 idea，并由 Watcher 统一调用 `agent/idea` 建卡（状态记录在 `watcher_state.json`）。
 
 ## 变更记录
 
@@ -79,3 +79,4 @@ Watcher 监听所有人类事件；普通更新先只读读代码并回应，人
 - 增加事件表与增量事件 API
 - 增加 DSH headless Watcher 和独立启动脚本
 - 人类移入 `doing` 成为自动执行许可
+- 增加每日 idea 阶段（亚洲上海时间 09:00 后，每天最多 3 条）

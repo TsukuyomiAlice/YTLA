@@ -6,11 +6,17 @@ feed, decides whether a human update should produce a read-only reply or an
 executed task, runs DSH headless for the thinking, and writes the result back
 through the normal board API.
 
+It also runs one daily idea phase (Asia/Shanghai, after 09:00): DSH reads the
+repository in read-only mode and returns up to three structured ideas, which the
+watcher validates and creates through the normal board API. The daily quota is
+persisted in the watcher state so restarts cannot exceed three ideas per day.
+
 Permission model:
 
 * ordinary human updates -> DSH headless in read-only mode, reply only;
 * human moves the card into the approval lane (default: "doing") -> DSH
-  headless in workspace-write mode, execute the task.
+  headless in workspace-write mode, execute the task;
+* daily idea phase -> DSH headless in read-only mode, watcher creates idea cards.
 
 The actual DSH process is deliberately kept separate from the watcher. This
 script can be stopped and restarted without losing the board and the session is
@@ -30,7 +36,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections import OrderedDict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 SCRIPT_PATH = Path(__file__).resolve()
@@ -57,6 +63,18 @@ MAX_BATCH = 100
 MAX_BOARD_MESSAGE = 19000
 DEFAULT_REPLY_TIMEOUT = 300
 DEFAULT_EXECUTE_TIMEOUT = 1800
+DEFAULT_IDEA_TIMEOUT = 600
+DEFAULT_IDEA_RETRY_SECONDS = 1800
+DEFAULT_IDEA_HOUR = 9
+MAX_DAILY_IDEAS = 3
+# Asia/Shanghai is UTC+8 all year round (no daylight saving time).
+IDEA_TIMEZONE = timezone(timedelta(hours=8))
+IDEA_CATEGORIES = ('framework', 'collaboration', 'feature')
+IDEA_CATEGORY_LABELS = {
+    'framework': '改善项目框架（涉及 core，需先给方案）',
+    'collaboration': '优化人与 DeepSeek 的协作性',
+    'feature': '新特性 / 新功能',
+}
 
 
 class WatcherConfigError(RuntimeError):
@@ -206,6 +224,13 @@ class BoardApi:
             method='POST',
             payload={'item_id': item_id, 'message': message, 'status': status},
         )['data']
+
+    def idea(self, payload: dict) -> dict:
+        return self._request(
+            '/harness_board/agent/idea',
+            method='POST',
+            payload=payload,
+        )['data']['item']
 
 
 class WatcherState:
@@ -385,6 +410,312 @@ Rules for this phase:
 - If meaningful project state changed, update HANDOFF.md following MEMORY_PROTOCOL.md. Keep it concise.
 - End with a concise summary for the board comment: what changed, what was tested, and any remaining issues or decisions.
 '''
+
+
+def build_idea_prompt(today: str, existing_count: int, max_new: int, max_total: int) -> str:
+    return f'''You are DeepSeek Harness, the automatic worker for the YTLA Harness Board.
+
+This is the automatic DAILY IDEA phase. The watcher checks once per day (Asia/Shanghai, after {DEFAULT_IDEA_HOUR:02d}:00) whether DeepSeek should propose ideas for the day.
+
+{_read_order_block()}
+
+Today (Asia/Shanghai): {today}
+Ideas already created today: {existing_count}
+Hard daily cap: {max_total} (all categories combined)
+Ideas you may propose now: 0-{max_new}
+
+Human-agreed scope for daily ideas:
+1. framework: improve the project itself / the underlying framework. These ideas touch core, so the card body MUST first present a concrete plan (goal, scope, approach, risks, affected files) and MUST NOT be marked ready to implement immediately.
+2. collaboration: improve how the human and DeepSeek collaborate. If you are confident, set ready_to_implement to true and explain the scope in the body; otherwise set it to false and explain what still needs a decision. The human confirms by moving the idea card to `doing`.
+3. feature: new features / functions. Implement experiments in the `dsh_lab` feature first, then the human can migrate them to a proper feature. Set ready_to_implement to true when confident and specify the planned scope.
+
+Rules for this phase:
+- This phase is read-only. Do not create, edit, delete, move, or commit files. Do not update HANDOFF.md.
+- Do not call any board write API or board CLI. You may read existing cards with the board CLI (`brief`, `show`, `events`) to avoid duplicates.
+- Propose 0 ideas if nothing is worthwhile today; do not create filler. Never exceed {max_new}.
+- Prefer evaluating any pending candidate ideas recorded in HANDOFF.md before inventing new ones.
+- Each idea must be independent and self-contained. Write title and body in Simplified Chinese.
+- Each body must include the motivation and concrete proposal/scope; the watcher adds the category and implementation-status header itself.
+- Output ONLY a JSON object with this shape (no markdown fence, no extra prose):
+{{
+  "ideas": [
+    {{
+      "category": "framework | collaboration | feature",
+      "ready_to_implement": false,
+      "title": "short title (<=160 chars)",
+      "body": "full card body: motivation, concrete plan/scope, expected outcome",
+      "priority": "low | medium | high | urgent",
+      "tags": ["daily-idea", "idea-<category>"]
+    }}
+  ]
+}}
+'''
+
+
+def _server_now(now: datetime | None = None) -> datetime:
+    if now is None:
+        return datetime.now(IDEA_TIMEZONE)
+    if now.tzinfo is None:
+        return now.replace(tzinfo=IDEA_TIMEZONE)
+    return now.astimezone(IDEA_TIMEZONE)
+
+
+def _iso_utc(moment: datetime) -> str:
+    return moment.astimezone(timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z')
+
+
+def _utc_iso_to_datetime(value) -> datetime | None:
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace('Z', '+00:00'))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def _idea_retry_ready(attempt_at, current: datetime, retry_seconds: int) -> bool:
+    if retry_seconds <= 0:
+        return True
+    attempted = _utc_iso_to_datetime(attempt_at)
+    if attempted is None:
+        return True
+    elapsed = (current.astimezone(timezone.utc) - attempted).total_seconds()
+    return elapsed >= retry_seconds
+
+
+def _extract_idea_json(text: str):
+    raw = (text or '').strip()
+    if not raw:
+        raise ValueError('DSH idea 输出为空')
+    candidates = [raw]
+    fence = re.search(r'```(?:json)?\s*(.*?)```', raw, re.DOTALL | re.IGNORECASE)
+    if fence:
+        candidates.insert(0, fence.group(1).strip())
+    for candidate in candidates:
+        try:
+            return json.loads(candidate)
+        except ValueError:
+            pass
+    for opener, closer in (('{', '}'), ('[', ']')):
+        start = raw.find(opener)
+        end = raw.rfind(closer)
+        if 0 <= start < end:
+            try:
+                return json.loads(raw[start:end + 1])
+            except ValueError:
+                pass
+    raise ValueError('DSH idea 输出不是合法 JSON')
+
+
+def _normalize_idea_tags(raw, category: str, ready: bool) -> str:
+    items = []
+    if isinstance(raw, str):
+        items = raw.split(',')
+    elif isinstance(raw, (list, tuple)):
+        items = list(raw)
+    parts = []
+    for item in items:
+        if not isinstance(item, str):
+            continue
+        tag = item.strip()
+        if not tag:
+            continue
+        if len(tag) > 32:
+            tag = tag[:32]
+        parts.append(tag)
+    mandatory = ['daily-idea', f'idea-{category}']
+    if ready and category != 'framework':
+        mandatory.append('ready-to-implement')
+    result = []
+    seen = set()
+    for item in mandatory + parts:
+        if item not in seen:
+            seen.add(item)
+            result.append(item)
+    return ', '.join(result[:20])
+
+
+def parse_ideas_response(text: str, max_new: int) -> list[dict]:
+    decoded = _extract_idea_json(text)
+    if isinstance(decoded, dict):
+        raw_ideas = decoded.get('ideas')
+    elif isinstance(decoded, list):
+        raw_ideas = decoded
+    else:
+        raw_ideas = None
+    if not isinstance(raw_ideas, list):
+        raise ValueError('DSH idea 输出缺少 ideas 数组')
+    if len(raw_ideas) > max_new:
+        raise ValueError(f'DSH 返回了 {len(raw_ideas)} 条 idea，超过今日剩余配额 {max_new}')
+
+    ideas = []
+    for index, raw in enumerate(raw_ideas, start=1):
+        if not isinstance(raw, dict):
+            raise ValueError(f'第 {index} 条 idea 不是 JSON 对象')
+        category = raw.get('category')
+        if category not in IDEA_CATEGORIES:
+            raise ValueError(
+                f'第 {index} 条 idea 的 category 必须是 {", ".join(IDEA_CATEGORIES)} 之一'
+            )
+        title = raw.get('title')
+        if not isinstance(title, str) or not title.strip():
+            raise ValueError(f'第 {index} 条 idea 缺少 title')
+        title = title.strip()
+        if len(title) > 160:
+            raise ValueError(f'第 {index} 条 idea 的 title 超过 160 个字符')
+        body = raw.get('body')
+        if not isinstance(body, str) or not body.strip():
+            raise ValueError(f'第 {index} 条 idea 缺少 body')
+        body = body.strip()
+        if len(body) > 40000:
+            raise ValueError(f'第 {index} 条 idea 的 body 超过 40000 个字符')
+        priority = raw.get('priority') or 'medium'
+        if priority not in board_const.PRIORITY_KEYS:
+            raise ValueError(f'第 {index} 条 idea 的 priority 非法：{priority}')
+        ready = raw.get('ready_to_implement', False)
+        if not isinstance(ready, bool):
+            raise ValueError(f'第 {index} 条 idea 的 ready_to_implement 必须是布尔值')
+        if category == 'framework':
+            ready = False
+        tags = _normalize_idea_tags(raw.get('tags'), category, ready)
+        if category == 'framework':
+            status_line = '实现状态：需先提交方案，等待人类确认后再执行'
+        elif ready:
+            status_line = '实现状态：可立刻实现（人类将卡片移入 doing 即确认执行）'
+        else:
+            status_line = '实现状态：暂不能立刻实现，需要先讨论或补充方案'
+        prefix = (
+            f'类别：{IDEA_CATEGORY_LABELS[category]}\n'
+            f'{status_line}\n\n'
+        )
+        ideas.append({
+            'category': category,
+            'ready_to_implement': ready,
+            'title': title,
+            'body': prefix + body[:max(0, 40000 - len(prefix))],
+            'priority': priority,
+            'tags': tags,
+        })
+    return ideas
+
+
+def maybe_handle_daily_ideas(
+    api: BoardApi,
+    state: WatcherState,
+    dsh_cli: Path,
+    api_key: str | None,
+    idea_timeout: int,
+    idea_retry_seconds: int,
+    idea_hour: int,
+    dry_run: bool,
+    now: datetime | None = None,
+) -> bool:
+    current = _server_now(now)
+    attempt_iso = _iso_utc(current)
+    today = current.strftime('%Y-%m-%d')
+    if current.hour < idea_hour:
+        return False
+
+    last_date = state.data.get('last_idea_date')
+    status = state.data.get('idea_status')
+    if last_date == today and status == 'done':
+        return False
+
+    if last_date == today:
+        if not _idea_retry_ready(
+            state.data.get('idea_attempt_at'), current, idea_retry_seconds
+        ):
+            return False
+        existing_count = int(state.data.get('idea_count') or 0)
+        existing_ids = list(state.data.get('idea_item_ids') or [])
+    else:
+        existing_count = 0
+        existing_ids = []
+
+    if existing_count >= MAX_DAILY_IDEAS:
+        state.data['last_idea_date'] = today
+        state.data['idea_status'] = 'done'
+        state.data['idea_count'] = existing_count
+        state.data['idea_item_ids'] = existing_ids
+        state.data['idea_attempt_at'] = attempt_iso
+        state.save()
+        return False
+
+    max_new = MAX_DAILY_IDEAS - existing_count
+    LOGGER.info(
+        '触发每日 idea 阶段：date=%s existing=%s remaining=%s',
+        today,
+        existing_count,
+        max_new,
+    )
+
+    if dry_run:
+        LOGGER.info(
+            'dry-run：不会调用 DSH，也不会创建 idea 卡片（date=%s remaining=%s）',
+            today,
+            max_new,
+        )
+        state.data['last_idea_date'] = today
+        state.data['idea_status'] = 'done'
+        state.data['idea_count'] = existing_count
+        state.data['idea_item_ids'] = existing_ids
+        state.data['idea_attempt_at'] = attempt_iso
+        return True
+
+    state.data['last_idea_date'] = today
+    state.data['idea_status'] = 'running'
+    state.data['idea_count'] = existing_count
+    state.data['idea_item_ids'] = existing_ids
+    state.data['idea_attempt_at'] = attempt_iso
+    state.save()
+
+    try:
+        final_answer = run_dsh(
+            dsh_cli,
+            build_idea_prompt(today, existing_count, max_new, MAX_DAILY_IDEAS),
+            permission_mode='read-only',
+            api_key=api_key,
+            timeout=idea_timeout,
+        )
+        ideas = parse_ideas_response(final_answer, max_new)
+        created = 0
+        for idea in ideas:
+            current_count = int(state.data.get('idea_count') or 0)
+            if current_count >= MAX_DAILY_IDEAS:
+                break
+            item = api.idea({
+                'title': idea['title'],
+                'body': idea['body'],
+                'priority': idea['priority'],
+                'tags': idea['tags'],
+            })
+            item_id = int(item['item_id'])
+            ids = list(state.data.get('idea_item_ids') or [])
+            ids.append(item_id)
+            state.data['idea_count'] = current_count + 1
+            state.data['idea_item_ids'] = ids
+            state.save()
+            created += 1
+            LOGGER.info('已创建每日 idea 卡片 #%s：%s', item_id, idea['title'])
+        state.data['idea_status'] = 'done'
+        state.data['idea_attempt_at'] = attempt_iso
+        state.save()
+        LOGGER.info(
+            '每日 idea 阶段完成：date=%s created=%s total_today=%s',
+            today,
+            created,
+            state.data.get('idea_count'),
+        )
+        return True
+    except (DshError, BoardApiError, ValueError) as exc:
+        LOGGER.error('每日 idea 阶段失败 date=%s：%s', today, exc)
+        state.data['idea_status'] = 'failed'
+        state.data['idea_attempt_at'] = attempt_iso
+        state.save()
+        return True
 
 
 def action_for_events(events: list[dict]) -> str:
@@ -589,6 +920,24 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument('--dsh-cli', help='path to the DSH CLI')
     parser.add_argument('--reply-timeout', type=int, default=DEFAULT_REPLY_TIMEOUT)
     parser.add_argument('--execute-timeout', type=int, default=DEFAULT_EXECUTE_TIMEOUT)
+    parser.add_argument(
+        '--idea-hour',
+        type=int,
+        default=int(os.environ.get('HARNESS_IDEA_HOUR', DEFAULT_IDEA_HOUR)),
+        help='Asia/Shanghai hour (0-23) after which the daily idea phase may run',
+    )
+    parser.add_argument(
+        '--idea-timeout',
+        type=int,
+        default=int(os.environ.get('HARNESS_IDEA_TIMEOUT', DEFAULT_IDEA_TIMEOUT)),
+        help='timeout in seconds for the daily idea DSH run',
+    )
+    parser.add_argument(
+        '--idea-retry-seconds',
+        type=int,
+        default=int(os.environ.get('HARNESS_IDEA_RETRY_SECONDS', DEFAULT_IDEA_RETRY_SECONDS)),
+        help='minimum seconds to wait before retrying a failed daily idea phase',
+    )
     return parser
 
 
@@ -604,6 +953,10 @@ def main() -> int:
     state_dir = state_dir.resolve()
     state_dir.mkdir(parents=True, exist_ok=True)
     setup_logging(state_dir / 'watcher.log')
+
+    if not 0 <= args.idea_hour <= 23:
+        LOGGER.error('--idea-hour 必须在 0-23 之间。')
+        return 1
 
     try:
         dsh_cli = resolve_dsh_cli(args.dsh_cli)
@@ -625,6 +978,12 @@ def main() -> int:
     LOGGER.info('Harness Board Watcher 启动')
     LOGGER.info('API=%s, DSH=%s, state=%s, key_source=%s', args.api_base, dsh_cli, state_dir, key_source)
     LOGGER.info('模式：普通人类事件=只读回应；移入 %s=批准执行', board_const.WATCHER_APPROVAL_STATUS)
+    LOGGER.info(
+        '每日 idea：Asia/Shanghai %02d:00 后每日一次，最多 %s 条，失败重试间隔 %ss',
+        args.idea_hour,
+        MAX_DAILY_IDEAS,
+        args.idea_retry_seconds,
+    )
 
     try:
         with SingleInstanceLock(state_dir / 'watcher.lock'):
@@ -639,6 +998,16 @@ def main() -> int:
                         args.max_batch,
                         args.reply_timeout,
                         args.execute_timeout,
+                        args.dry_run,
+                    )
+                    maybe_handle_daily_ideas(
+                        api,
+                        state,
+                        dsh_cli,
+                        api_key,
+                        args.idea_timeout,
+                        args.idea_retry_seconds,
+                        args.idea_hour,
                         args.dry_run,
                     )
                 except BoardApiError as exc:

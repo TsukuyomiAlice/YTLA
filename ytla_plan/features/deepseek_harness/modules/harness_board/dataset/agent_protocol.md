@@ -157,6 +157,16 @@ python ytla_plan/features/deepseek_harness/modules/harness_board/script/scriptHa
 
 提出想法时不覆盖人类已经创建的条目。想法和人类需求使用同一块看板，但作者字段必须保持真实。
 
+### 每日自动想法
+
+Watcher 每天在 Asia/Shanghai 09:00 后首次检查时，可以自动提出当天最多 3 条 idea（所有类别合计，跨重启仍受限）：
+
+1. **改善项目框架**（会触及 core）：正文必须先给出具体方案，不标“可立刻实现”，等待人类确认方案；
+2. **优化协作性**：有把握时在正文写明“可立刻实现”及范围，人类把卡片移入 `doing` 即确认执行；
+3. **新特性 / 新功能**：先在 `dsh_lab` 中实现，同样在有把握时写明“可立刻实现”。
+
+生成阶段 DSH 以只读模式运行，只返回结构化想法；由 Watcher 校验数量后调用 `POST /harness_board/agent/idea` 统一建卡（`kind=idea`、`author=deepseek_harness`、`status=review`、`waiting_on=human`），卡片正文自带类别和实现状态。详见 `watcher_protocol.md` 第 7 节。
+
 ## 7. 读取和移动
 
 查看单条：
@@ -224,6 +234,7 @@ python ytla_plan/features/deepseek_harness/modules/harness_board/script/scriptHa
 - 普通事件先进入只读分析阶段，DSH headless 读代码后写回回应；
 - 人类把卡片移入 `doing` 表示允许执行；
 - 执行阶段才使用 `workspace-write`，并且由 Watcher 统一写回看板；
+- 每天 Asia/Shanghai 09:00 后还会触发一次只读的 idea 阶段，生成不超过 3 条 idea 并由 Watcher 统一建卡；
 - Watcher 有独立游标、锁和日志，不直接改看板表；
 - 自动执行不负责 commit/push，除非人类在卡片里明确要求。
 
