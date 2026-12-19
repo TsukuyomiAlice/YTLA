@@ -2,6 +2,6 @@ import { createModuleFlowRegistry } from '@/core/classic/modules/moduleCard/flow
 import { createModuleRegistry } from '@/core/classic/modules/moduleCard/factories/moduleRegistry.ts'
 
 import { interactionModuleFlowManager } from '@/features/basic/modules/interaction/flows/interactionFlowManager.ts'
-createModuleFlowRegistry('interaction', interactionModuleFlowManager)
+createModuleFlowRegistry('basic', 'interaction', interactionModuleFlowManager)
 import { interactionModuleConfig } from '@/features/basic/modules/interaction/registries/interactionModuleConfig.ts'
-createModuleRegistry('interaction', interactionModuleConfig)
+createModuleRegistry('basic', 'interaction', interactionModuleConfig)

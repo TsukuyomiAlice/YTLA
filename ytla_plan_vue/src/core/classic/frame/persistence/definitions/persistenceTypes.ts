@@ -2,6 +2,7 @@
 export type PanelContentState = {
   displayMode: number
   moduleType: string
+  moduleSubType?: string
   globalFrame: {
     currentStep: number
     componentState: Record<string, unknown>

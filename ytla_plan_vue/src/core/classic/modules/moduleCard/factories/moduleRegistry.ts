@@ -1,5 +1,6 @@
 import type { Component } from 'vue'
 import type { ModuleFlowManager } from '@/core/classic/frame/main/definitions/flowManagerTypes.ts'
+import { createModuleKey } from '@/core/classic/modules/moduleCard/definitions/moduleTypes.ts'
 
 export interface ModuleRegistry<T extends string = string> {
   moduleType: string
@@ -14,20 +15,21 @@ export interface ModuleRegistry<T extends string = string> {
 const moduleRegistryStore = new Map<string, ModuleRegistry>()
 
 export const createModuleRegistry = <T extends string>(
+  moduleType: string,
   moduleSubType: string,
   config: ModuleRegistry<T>
 ): ModuleRegistry<T> => {
-  moduleRegistryStore.set(moduleSubType, config)
+  moduleRegistryStore.set(createModuleKey(moduleType, moduleSubType), config)
   return config
 }
 
-export const getModuleConfig = (moduleSubType: string): ModuleRegistry | undefined => {
-  return moduleRegistryStore.get(moduleSubType)
+export const getModuleConfig = (moduleType: string, moduleSubType: string): ModuleRegistry | undefined => {
+  return moduleRegistryStore.get(createModuleKey(moduleType, moduleSubType))
 }
 
 
-export function getRegisteredModules(): string[] {
-  return Array.from(moduleRegistryStore.keys());
+export function getRegisteredModules(): ModuleRegistry[] {
+  return Array.from(moduleRegistryStore.values())
 }
 
 export const getAllModuleRegistries = (): Map<string, ModuleRegistry> => {

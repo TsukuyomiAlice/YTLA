@@ -4,7 +4,7 @@ from flask import Blueprint, jsonify, request
 from core.classic.frame._type.func.loggerConfig import router_log
 from features.dsh_lab.modules.lab_notes.process import processLabNotes as notes
 
-lab_notes_bp = Blueprint('lab_notes', __name__)
+dsh_lab_lab_notes_bp = Blueprint('dsh_lab_lab_notes', __name__)
 
 API_PREFIX = '/dsh_lab/lab_notes'
 
@@ -24,12 +24,12 @@ def _handle_exception(exc):
     return jsonify({'success': False, 'message': str(exc)}), 500
 
 
-@lab_notes_bp.route(f'{API_PREFIX}/health', methods=['GET'])
+@dsh_lab_lab_notes_bp.route(f'{API_PREFIX}/health', methods=['GET'])
 def health_check():
     return jsonify({'success': True, 'status': 'ok', 'global_notebook': True})
 
 
-@lab_notes_bp.route(f'{API_PREFIX}/notes', methods=['GET'])
+@dsh_lab_lab_notes_bp.route(f'{API_PREFIX}/notes', methods=['GET'])
 @router_log
 def list_notes():
     try:
@@ -38,7 +38,7 @@ def list_notes():
         return _handle_exception(exc)
 
 
-@lab_notes_bp.route(f'{API_PREFIX}/notes', methods=['POST'])
+@dsh_lab_lab_notes_bp.route(f'{API_PREFIX}/notes', methods=['POST'])
 @router_log
 def create_note():
     try:
@@ -47,7 +47,7 @@ def create_note():
         return _handle_exception(exc)
 
 
-@lab_notes_bp.route(f'{API_PREFIX}/notes/<int:note_id>', methods=['GET'])
+@dsh_lab_lab_notes_bp.route(f'{API_PREFIX}/notes/<int:note_id>', methods=['GET'])
 @router_log
 def get_note(note_id):
     try:
@@ -56,7 +56,7 @@ def get_note(note_id):
         return _handle_exception(exc)
 
 
-@lab_notes_bp.route(f'{API_PREFIX}/notes/<int:note_id>', methods=['PATCH'])
+@dsh_lab_lab_notes_bp.route(f'{API_PREFIX}/notes/<int:note_id>', methods=['PATCH'])
 @router_log
 def update_note(note_id):
     try:
@@ -67,7 +67,7 @@ def update_note(note_id):
         return _handle_exception(exc)
 
 
-@lab_notes_bp.route(f'{API_PREFIX}/notes/<int:note_id>', methods=['DELETE'])
+@dsh_lab_lab_notes_bp.route(f'{API_PREFIX}/notes/<int:note_id>', methods=['DELETE'])
 @router_log
 def delete_note(note_id):
     try:

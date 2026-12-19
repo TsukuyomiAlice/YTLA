@@ -1,4 +1,4 @@
-from features.linguisticEnglish.modules.dictionary.process import processModuleDictionary
+from features.language.modules.dictionary.process import processModuleDictionary
 
 
 def test():

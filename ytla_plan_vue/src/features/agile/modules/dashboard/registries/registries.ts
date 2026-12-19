@@ -2,6 +2,6 @@ import { createModuleFlowRegistry } from '@/core/classic/modules/moduleCard/flow
 import { createModuleRegistry } from '@/core/classic/modules/moduleCard/factories/moduleRegistry.ts'
 
 import { dashboardModuleFlowManager } from '@/features/agile/modules/dashboard/flows/dashboardFlowManager.ts'
-createModuleFlowRegistry('dashboard', dashboardModuleFlowManager)
+createModuleFlowRegistry('agile', 'dashboard', dashboardModuleFlowManager)
 import { dashboardModuleConfig } from '@/features/agile/modules/dashboard/registries/dashboardModuleConfig.ts'
-createModuleRegistry('dashboard', dashboardModuleConfig)
+createModuleRegistry('agile', 'dashboard', dashboardModuleConfig)

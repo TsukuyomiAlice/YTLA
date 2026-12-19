@@ -4,10 +4,10 @@ from flask import Blueprint, jsonify, request
 from core.classic.frame._type.func.loggerConfig import router_log
 from features.data_power.modules.data_miner.process import processDataMiner
 
-data_miner_bp = Blueprint('data_miner', __name__)
+data_power_data_miner_bp = Blueprint('data_power_data_miner', __name__)
 
 
-@data_miner_bp.route('/data_miner/source_files', methods=['GET'])
+@data_power_data_miner_bp.route('/data_miner/source_files', methods=['GET'])
 @router_log
 def list_source_files():
     """
@@ -26,7 +26,7 @@ def list_source_files():
         return jsonify({'success': False, 'error': str(e)}), 500
 
 
-@data_miner_bp.route('/data_miner/view', methods=['GET'])
+@data_power_data_miner_bp.route('/data_miner/view', methods=['GET'])
 @router_log
 def view_processed_file():
     """
@@ -49,7 +49,7 @@ def view_processed_file():
         return jsonify({'success': False, 'error': str(e)}), 500
 
 
-@data_miner_bp.route('/data_miner/delete', methods=['DELETE'])
+@data_power_data_miner_bp.route('/data_miner/delete', methods=['DELETE'])
 @router_log
 def delete_processed_file():
     """
@@ -77,7 +77,7 @@ def delete_processed_file():
         return jsonify({'success': False, 'error': str(e)}), 500
 
 
-@data_miner_bp.route('/data_miner/process', methods=['POST'])
+@data_power_data_miner_bp.route('/data_miner/process', methods=['POST'])
 @router_log
 def process_data_file():
     """
@@ -108,7 +108,7 @@ def process_data_file():
         return jsonify({'success': False, 'error': str(e)}), 500
 
 
-@data_miner_bp.route('/data_miner/processed_files', methods=['GET'])
+@data_power_data_miner_bp.route('/data_miner/processed_files', methods=['GET'])
 @router_log
 def list_processed_files():
     """

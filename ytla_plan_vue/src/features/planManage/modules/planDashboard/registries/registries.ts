@@ -2,6 +2,6 @@ import { createModuleFlowRegistry } from '@/core/classic/modules/moduleCard/flow
 import { createModuleRegistry } from '@/core/classic/modules/moduleCard/factories/moduleRegistry.ts'
 
 import { planDashboardModuleFlowManager } from '@/features/planManage/modules/planDashboard/flows/planDashboardModuleFlowManager.ts'
-createModuleFlowRegistry('planDashboard', planDashboardModuleFlowManager)
+createModuleFlowRegistry('planManage', 'planDashboard', planDashboardModuleFlowManager)
 import { planDashboardModuleConfig } from '@/features/planManage/modules/planDashboard/registries/planDashboardModuleConfig.ts'
-createModuleRegistry('planDashboard', planDashboardModuleConfig)
+createModuleRegistry('planManage', 'planDashboard', planDashboardModuleConfig)

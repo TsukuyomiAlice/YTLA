@@ -3,15 +3,15 @@
 from flask import Blueprint, request, jsonify
 from ..process.processGenerateScaffold import generate_scaffold
 
-scaffold_bp = Blueprint('scaffold', __name__)
+scaffold_general_classic_bp = Blueprint('scaffold_general_classic', __name__)
 
 
-@scaffold_bp.route('/scaffold/health', methods=['GET'])
+@scaffold_general_classic_bp.route('/scaffold/health', methods=['GET'])
 def health_check():
     return jsonify({"status": "ok"}), 200
 
 
-@scaffold_bp.route('/scaffold/generate', methods=['POST'])
+@scaffold_general_classic_bp.route('/scaffold/generate', methods=['POST'])
 def generate_scaffold_endpoint():
     try:
         request_data = request.get_json()

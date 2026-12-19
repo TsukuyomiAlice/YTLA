@@ -1,3 +1,3 @@
-from .routeHarnessGuide import harness_guide_bp
+from .routeHarnessGuide import deepseek_harness_harness_guide_bp
 
-__all__ = ['harness_guide_bp']
+__all__ = ['deepseek_harness_harness_guide_bp']

@@ -4,10 +4,10 @@ from flask import Blueprint, jsonify, request
 from core.classic.frame._type.func.loggerConfig import router_log
 from features.data_power.modules.data_manager.process import processDataFiles
 
-data_manager_bp = Blueprint('data_manager', __name__)
+data_power_data_manager_bp = Blueprint('data_power_data_manager', __name__)
 
 
-@data_manager_bp.route('/data_manager/files', methods=['GET'])
+@data_power_data_manager_bp.route('/data_manager/files', methods=['GET'])
 @router_log
 def list_data_files():
     """
@@ -26,7 +26,7 @@ def list_data_files():
         return jsonify({'success': False, 'error': str(e)}), 500
 
 
-@data_manager_bp.route('/data_manager/upload', methods=['POST'])
+@data_power_data_manager_bp.route('/data_manager/upload', methods=['POST'])
 @router_log
 def upload_data_file():
     """
@@ -57,7 +57,7 @@ def upload_data_file():
         return jsonify({'success': False, 'error': str(e)}), 500
 
 
-@data_manager_bp.route('/data_manager/files/delete', methods=['POST'])
+@data_power_data_manager_bp.route('/data_manager/files/delete', methods=['POST'])
 @router_log
 def delete_data_file():
     """

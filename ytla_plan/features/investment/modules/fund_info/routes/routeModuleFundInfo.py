@@ -3,10 +3,10 @@ from flask import Blueprint, jsonify, request
 from core.classic.frame._type.func.loggerConfig import router_log
 from features.investment.modules.fund_info.process import processModuleFundInfo
 
-fund_info_bp = Blueprint('fund_info', __name__)
+investment_fund_info_bp = Blueprint('investment_fund_info', __name__)
 
 
-@fund_info_bp.route('/fund_info/get', methods=['POST'])
+@investment_fund_info_bp.route('/fund_info/get', methods=['POST'])
 @router_log
 def get_fund_info():
     """获取基金基本信息"""
@@ -18,7 +18,7 @@ def get_fund_info():
     return jsonify({'success': res.success, 'data': res.data, 'message': res.msg}), res.code
 
 
-@fund_info_bp.route('/fund_info/history', methods=['POST'])
+@investment_fund_info_bp.route('/fund_info/history', methods=['POST'])
 @router_log
 def get_fund_history():
     """获取基金历史净值数据"""
@@ -30,7 +30,7 @@ def get_fund_history():
     return jsonify({'success': res.success, 'data': res.data, 'message': res.msg}), res.code
 
 
-@fund_info_bp.route('/fund_info/latest_price', methods=['POST'])
+@investment_fund_info_bp.route('/fund_info/latest_price', methods=['POST'])
 @router_log
 def get_fund_latest_price():
     """获取基金最新净值"""

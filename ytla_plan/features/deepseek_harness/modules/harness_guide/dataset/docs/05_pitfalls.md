@@ -2,23 +2,28 @@
 
 这些都是当前框架里真实存在的边界，不是理论问题。
 
-## 1. 只改了前端注册，忘了后端白名单
+## 1. 后端目录或 settings.ini 没补齐
 
-前端会从 registry 展示 Module，但 `processModules.py` 会按 `valid_subtypes` 再检查一次。结果是“页面看得到，点了添加却失败”。
+前端会从 registry 展示 Module，但后端会按 `features/<type>/modules/<subtype>/` 自动发现并检查：
 
-新 subtype 必须同时存在于：
+- 目录必须是有效 Python 包（含 `__init__.py`）；
+- `utils/settings.ini` 必须存在且 `[settings] AVAILABILITY=TRUE`；
+- `_type` 永远不会作为可添加 subtype；
+- 缺失配置会按不可用处理并记录告警。
+
+结果就是“页面看得到，点了添加却失败”。新 subtype 必须同时存在于：
 
 - 前端 registry；
-- 后端白名单；
-- Module 目录；
+- 后端 Module 目录（含 `__init__.py`）；
+- 后端 `utils/settings.ini`；
 - ModuleConfig；
 - locale。
 
-## 2. subType 全局唯一
+scaffold 会自动生成 `settings.ini` 并维护 `_type` 汇总；手工创建目录时不要漏掉。
 
-前端 `moduleRegistryStore` 是 `Map<subType, ...>`，没有把 feature 拼进 key。两个 feature 使用同一个 subtype，会互相覆盖或加载错组件。
+## 2. type/subtype 组合键
 
-先全局搜索，再命名。不要只看当前 feature。
+前端 module registry、flow registry 和 panel 状态都改为 `(moduleType, moduleSubType)` 组合键；不同 feature 可以复用同名 subtype，但同一个组合必须唯一，否则会互相覆盖。后端 Blueprint 名称也采用 `{type}_{subtype}` 形式，避免 Flask 注册冲突。
 
 ## 3. Scaffold 不是幂等的
 
@@ -59,7 +64,7 @@ Registered blueprint: ...
 
 ## 11. 不要修改无关的 core
 
-业务代码应该尽量限制在自己的 feature 目录。当前唯一绕不开的 core 编辑是新增 subtype 白名单，以及必须修改框架能力时的显式任务。不要为了让一条业务线跑起来，把业务逻辑塞进 `core/classic`。
+业务代码应该尽量限制在自己的 feature 目录。新增 module subtype 不再需要修改 core 白名单，只需要遵循目录与 `utils/settings.ini` 约定；只有确实要修改框架能力时才显式改动 core。不要为了让一条业务线跑起来，把业务逻辑塞进 `core/classic`。
 
 ## 最后检查
 

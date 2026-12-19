@@ -2,6 +2,6 @@ import { createModuleFlowRegistry } from '@/core/classic/modules/moduleCard/flow
 import { createModuleRegistry } from '@/core/classic/modules/moduleCard/factories/moduleRegistry.ts'
 
 import { sphereModuleFlowManager } from '@/features/mathematics/modules/sphere/flows/sphereFlowManager'
-createModuleFlowRegistry('sphere', sphereModuleFlowManager)
+createModuleFlowRegistry('mathematics', 'sphere', sphereModuleFlowManager)
 import { sphereModuleConfig } from '@/features/mathematics/modules/sphere/registries/sphereModuleConfig.ts'
-createModuleRegistry('sphere', sphereModuleConfig)
+createModuleRegistry('mathematics', 'sphere', sphereModuleConfig)

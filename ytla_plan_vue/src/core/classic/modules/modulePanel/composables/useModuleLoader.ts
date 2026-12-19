@@ -1,21 +1,23 @@
 import { usePanelStore } from '@/core/classic/modules/modulePanel/stores/panelStore.ts'
+import { useModuleCardStore } from '@/core/classic/modules/moduleCard/stores/moduleCardStore.ts'
 import { getModuleConfig } from '@/core/classic/modules/moduleCard/factories/moduleRegistry.ts'
+import { resolveModuleIdentity } from '@/core/classic/modules/moduleCard/definitions/moduleTypes.ts'
 
 export function useModuleLoader() {
   const panelStore = usePanelStore()
 
-  const loadModule = async (panel: string, moduleId: 'planManage' | 'welcome' | 'settings' | 'planDashboard' | 'addModule' | number) => {
+  const loadModule = async (panel: string, moduleId: string | number) => {
 
     panelStore.persistCurrentModule()
 
     try {
-      // 判断模块类型
-      const moduleType = !isNaN(Number(moduleId))  ?  panelStore.activeModuleSubType : moduleId
+      const moduleStore = useModuleCardStore()
+      const identity = resolveModuleIdentity(moduleId, moduleStore.modules)
 
-      panelStore.switchPanel(panel, moduleId, moduleType as string)
+      panelStore.switchPanel(panel, moduleId, identity.moduleType, identity.moduleSubType)
 
       // 获取模块配置
-      const config = getModuleConfig(moduleType as string)
+      const config = getModuleConfig(identity.moduleType, identity.moduleSubType)
 
       // 初始化框架状态
       if (!panelStore.contentStates.get(panel)?.has(moduleId.toString())) {
@@ -25,7 +27,8 @@ export function useModuleLoader() {
           step: currentStep,
           state: {
             displayMode: config?.displayMode || 1,
-            moduleType  // 注入模块类型信息
+            moduleType: identity.moduleType,
+            moduleSubType: identity.moduleSubType
           }
         })
 

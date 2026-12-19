@@ -1,11 +1,13 @@
 import { defineStore } from 'pinia'
 import { useModuleCardStore } from '@/core/classic/modules/moduleCard/stores/moduleCardStore.ts'
+import { resolveModuleIdentity } from '@/core/classic/modules/moduleCard/definitions/moduleTypes.ts'
 
 export const useModuleProcessStore = defineStore('moduleProcessStore', {
   state: () => ({
     moduleId: null as number | string | null,
     belongPlanId: null as number | null,
     moduleType: '' as string | null,
+    moduleSubType: '' as string | null,
 
     editingModuleId: null as number | null
   }),
@@ -14,31 +16,23 @@ export const useModuleProcessStore = defineStore('moduleProcessStore', {
     currentModuleType(state) {
       const moduleStore = useModuleCardStore()
 
-      if (typeof state.moduleId === 'number') {
-        const found = moduleStore.modules.find(m => m.module_id === state.moduleId)
-        return found?.module_sub_type || 'planDashboard'
+      if (typeof state.moduleId === 'number' || (typeof state.moduleId === 'string' && /^\d+$/.test(state.moduleId))) {
+        const found = moduleStore.modules.find(m => m.module_id === Number(state.moduleId))
+        return found?.module_sub_type || state.moduleSubType || 'planDashboard'
       }
 
       // 字符串类型直接返回
-      return state.moduleId?.toString() || 'planDashboard'
+      return state.moduleSubType || state.moduleId?.toString() || 'planDashboard'
     }
   },
 
   actions: {
-    setModule(moduleId: number | string, belongPlanId?: number, moduleType?: string) {
+    setModule(moduleId: number | string, belongPlanId?: number, moduleType?: string, moduleSubType?: string) {
       const moduleStore = useModuleCardStore()
+      const identity = resolveModuleIdentity(moduleId, moduleStore.modules, moduleType, moduleSubType)
 
-      // 新增数字类型转换逻辑
-      if (typeof moduleId === 'number') {
-        const found = moduleStore.modules.find(m => m.module_id === moduleId)
-        this.moduleType = found?.module_sub_type || 'unknown'
-      } else {
-        this.moduleType = moduleId
-      }
-      if (moduleType) {
-        this.moduleType = moduleType
-      }
-
+      this.moduleType = identity.moduleType
+      this.moduleSubType = identity.moduleSubType
       this.moduleId = moduleId
       this.belongPlanId = belongPlanId || null
       this.editingModuleId = null
@@ -48,12 +42,14 @@ export const useModuleProcessStore = defineStore('moduleProcessStore', {
       this.moduleId = null
       this.belongPlanId = null
       this.moduleType = ''
+      this.moduleSubType = ''
       this.editingModuleId = null
     },
 
     switchToDashboard() {
       this.moduleId = 'planDashboard'
-      this.moduleType = 'planDashboard'
+      this.moduleType = 'planManage'
+      this.moduleSubType = 'planDashboard'
     },
 
     setEditingModule(moduleId: number) {

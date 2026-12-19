@@ -2,6 +2,6 @@ import { createModuleFlowRegistry } from '@/core/classic/modules/moduleCard/flow
 import { createModuleRegistry } from '@/core/classic/modules/moduleCard/factories/moduleRegistry.ts'
 
 import { meetingsModuleFlowManager } from '@/features/agile/modules/meetings/flows/meetingsFlowManager.ts'
-createModuleFlowRegistry('meetings', meetingsModuleFlowManager)
+createModuleFlowRegistry('agile', 'meetings', meetingsModuleFlowManager)
 import { meetingsModuleConfig } from '@/features/agile/modules/meetings/registries/meetingsModuleConfig.ts'
-createModuleRegistry('meetings', meetingsModuleConfig)
+createModuleRegistry('agile', 'meetings', meetingsModuleConfig)

@@ -96,12 +96,12 @@ const toggleExpandStyle = computed(() => {
 import { usePanelStore } from '@/core/classic/modules/modulePanel/stores/panelStore.ts'
 
 const panelStore = usePanelStore()
-const { activeModuleSubType } = storeToRefs(panelStore)
+const { activeModuleType, activeModuleSubType } = storeToRefs(panelStore)
 
 import { getModuleConfig } from '@/core/classic/modules/moduleCard/factories/moduleRegistry.ts'
 
 const activeModule = computed(() => {
-  return getModuleConfig(activeModuleSubType.value)
+  return getModuleConfig(activeModuleType.value, activeModuleSubType.value)
 })
 
 

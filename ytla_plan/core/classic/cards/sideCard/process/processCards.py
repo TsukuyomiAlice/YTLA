@@ -85,7 +85,11 @@ def deactivate_card(card_id):
 def card_router(data, mode, card_id=0):
     try:
         card_sub_type = data.get('card_sub_type')
-        card_type = data.get('card_type', _infer_card_type(card_sub_type))
+        card_type = data.get('card_type')
+        if not card_type:
+            raise ValueError('缺少必要字段: card_type')
+        if not card_sub_type:
+            raise ValueError('缺少必要字段: card_sub_type')
 
         handler = CardHandlerFactory.get_handler(card_type, card_sub_type)
         success = handler.handle(data, mode, card_id)
@@ -144,4 +148,4 @@ def soft_update_card(card_id, action):
 
 
 def _infer_card_type(card_sub_type):
-    return CardHandlerFactory.get_card_type_from_sub_type(card_sub_type)
+    raise ValueError('缺少必要字段: card_type；不再支持仅根据 card_sub_type 推断 card_type')

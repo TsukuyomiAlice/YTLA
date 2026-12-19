@@ -26,8 +26,8 @@ export function loadModuleRegistries(): void {
 
   if (store.size > 0) {
     console.debug(`[loadModuleRegistries] Successfully loaded ${store.size} module registries`)
-    store.forEach((registry, moduleSubType) => {
-      console.debug(`[loadModuleRegistries]  - ${moduleSubType} (${registry.moduleType}, ${registry.moduleConcept})`)
+    store.forEach((registry, moduleKey) => {
+      console.debug(`[loadModuleRegistries]  - ${moduleKey} (${registry.moduleConcept})`)
     })
   } else {
     console.warn('[loadModuleRegistries] No module registries found, please check if registry files correctly call createModuleRegistry')

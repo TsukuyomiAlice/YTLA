@@ -1,3 +1,3 @@
-from .routeHarnessMemory import harness_memory_bp
+from .routeHarnessMemory import deepseek_harness_harness_memory_bp
 
-__all__ = ['harness_memory_bp']
+__all__ = ['deepseek_harness_harness_memory_bp']

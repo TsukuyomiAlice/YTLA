@@ -1,6 +1,7 @@
 <template>
   <ModuleFlowNavigatorWithButtons
     module-type="sample"
+    module-sub-type="sample"
     flow-name="sample-main-steps"
     frame-type="main"
   />

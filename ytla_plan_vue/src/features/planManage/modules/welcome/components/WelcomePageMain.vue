@@ -1,6 +1,7 @@
 <template>
   <ModuleFlowNavigatorWithButtons
-    module-type="welcome"
+    module-type="planManage"
+    module-sub-type="welcome"
     flow-name="welcome-main-steps"
     frame-type="main"
   />

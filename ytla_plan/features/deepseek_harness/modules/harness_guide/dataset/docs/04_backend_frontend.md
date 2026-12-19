@@ -11,9 +11,9 @@ from flask import Blueprint, jsonify, request
 from core.classic.frame._type.func.loggerConfig import router_log
 from features.home_inventory.modules.item_tracker.process import processItemTracker
 
-item_tracker_bp = Blueprint('item_tracker', __name__)
+home_inventory_item_tracker_bp = Blueprint('home_inventory_item_tracker', __name__)
 
-@item_tracker_bp.route('/item_tracker/items', methods=['GET'])
+@home_inventory_item_tracker_bp.route('/item_tracker/items', methods=['GET'])
 @router_log
 def list_items():
     plan_id = request.args.get('plan_id', type=int)
@@ -27,7 +27,7 @@ def list_items():
 
 - 文件以 `route` 开头；
 - Blueprint 变量以 `_bp` 结尾；
-- 路径和 Blueprint 名称全局唯一；
+- Blueprint 变量和名称使用 `{type}_{subtype}` 形式，避免不同 feature 下同名 subtype 冲突；路径保持全局唯一；
 - 不要在 route 里写 SQL；
 - 返回结构保持统一，例如 `success`、`data`、`message`。
 

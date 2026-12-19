@@ -70,7 +70,7 @@ features/**/modules/**/registries/registries.ts
 features/**/cards/_type/registries/registries.ts
 ```
 
-具体 Module 的 `registries.ts` 调用 `createModuleRegistry` 和 `createModuleFlowRegistry`。所以：
+具体 Module 的 `registries.ts` 以 `(moduleType, moduleSubType)` 组合键调用 `createModuleRegistry` 和 `createModuleFlowRegistry`。所以：
 
 - 不需要在 `main.ts` 里手动 import registry；
 - 页面刷新后应自动出现；
@@ -93,12 +93,12 @@ locale 命名空间
 module 目录名
 module_sub_type 字段
 ModuleConfig.moduleSubType
-registry 键
+registry / flow 组合键
 locale 文件名
-后端 valid_subtypes 白名单
+后端 utils/settings.ini
 ```
 
-`module_sub_type` 由前端全局 Map 作为键，必须是**全局唯一**的。即使 `module_type` 不同，两个 feature 共用同一个 subtype 也会发生注册碰撞。
+前端 module registry、flow registry 和 panel 状态都使用 `(module_type, module_sub_type)` 组合键，因此不同 feature 可以复用同名 subtype；但同一个组合必须唯一，否则会互相覆盖。后端 Blueprint 名称也统一使用 `{type}_{subtype}` 形式。后端发现逻辑会拒绝同一组合的重复定义；缺失 `utils/settings.ini` 或缺 `AVAILABILITY=TRUE` 的 subtype 不可添加。
 
 后端数据隔离目前没有“自动魔法”。有两种常用方式：
 

@@ -61,7 +61,7 @@ HARNESS_DOCUMENTS = [
         "order": 6,
         "category": "避坑",
         "title": "避坑清单",
-        "summary": "白名单、全局 subtype、数据隔离和脚手架覆盖等高频问题。",
+        "summary": "settings.ini、组合键、数据隔离和脚手架覆盖等高频问题。",
         "reading_minutes": 5,
     },
     {

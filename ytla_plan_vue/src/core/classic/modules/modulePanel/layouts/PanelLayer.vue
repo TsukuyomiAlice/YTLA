@@ -58,13 +58,20 @@ const handlePlanClick = (planPanel: { id: string }) => {
 
   const planPersistedData = getPersistence('plans', planPanel.id as `plan_${number}`) || {}
   const moduleToLoad = planPersistedData.currentModuleId || 'planDashboard'
+  const persistedState = planPersistedData.modules?.[moduleToLoad]
   const moduleProcessStore = useModuleProcessStore()
-  moduleProcessStore.setModule(moduleToLoad, planId)
+  moduleProcessStore.setModule(
+    moduleToLoad,
+    planId,
+    persistedState?.moduleType,
+    persistedState?.moduleSubType
+  )
 
   panelStore.switchPanel(
     planPanel.id,
     moduleToLoad,
-    planPersistedData.modules?.[moduleToLoad]?.moduleType || 'planDashboard'
+    persistedState?.moduleType || 'planManage',
+    persistedState?.moduleSubType || 'planDashboard'
   )
   loadModule(planPanel.id, moduleToLoad)
 }

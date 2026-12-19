@@ -4,10 +4,10 @@ from flask import Blueprint, request, jsonify
 from core.classic.frame._type.func.loggerConfig import router_log
 from features.divination.modules.eight_characters.process import processEightCharacters
 
-eight_characters_bp = Blueprint('eight_characters', __name__)
+divination_eight_characters_bp = Blueprint('divination_eight_characters', __name__)
 
 
-@eight_characters_bp.route('/eight_characters_analyze', methods=['POST'])
+@divination_eight_characters_bp.route('/eight_characters_analyze', methods=['POST'])
 @router_log
 def eight_characters_analyze():
     """
@@ -22,7 +22,7 @@ def eight_characters_analyze():
     return jsonify({"success": res.success, "data": res.data, "msg": res.msg}), res.code
 
 
-@eight_characters_bp.route('/eight_characters_history_save', methods=['POST'])
+@divination_eight_characters_bp.route('/eight_characters_history_save', methods=['POST'])
 @router_log
 def eight_characters_history_save():
     """
@@ -50,7 +50,7 @@ def eight_characters_history_save():
     return jsonify({"success": res.success, "data": res.data, "msg": res.msg}), res.code
 
 
-@eight_characters_bp.route('/eight_characters_history_list', methods=['POST'])
+@divination_eight_characters_bp.route('/eight_characters_history_list', methods=['POST'])
 @router_log
 def eight_characters_history_list():
     """
@@ -67,7 +67,7 @@ def eight_characters_history_list():
     return jsonify({"success": res.success, "data": res.data, "msg": res.msg}), res.code
 
 
-@eight_characters_bp.route('/eight_characters_history_detail', methods=['POST'])
+@divination_eight_characters_bp.route('/eight_characters_history_detail', methods=['POST'])
 @router_log
 def eight_characters_history_detail():
     """
@@ -83,7 +83,7 @@ def eight_characters_history_detail():
     return jsonify({"success": res.success, "data": res.data, "msg": res.msg}), res.code
 
 
-@eight_characters_bp.route('/eight_characters_convert', methods=['POST'])
+@divination_eight_characters_bp.route('/eight_characters_convert', methods=['POST'])
 @router_log
 def eight_characters_convert():
     """
@@ -102,7 +102,7 @@ def eight_characters_convert():
     return jsonify({"success": res.success, "data": res.data, "msg": res.msg}), res.code
 
 
-@eight_characters_bp.route('/eight_characters_history_delete', methods=['POST'])
+@divination_eight_characters_bp.route('/eight_characters_history_delete', methods=['POST'])
 @router_log
 def eight_characters_history_delete():
     """

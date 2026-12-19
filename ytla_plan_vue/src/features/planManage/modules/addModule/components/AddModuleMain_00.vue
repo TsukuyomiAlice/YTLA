@@ -16,7 +16,7 @@
     <div v-for="(modules, type) in filteredByType" :key="type">
       <h2>{{ $t(`${type}.modules._type.type_name`) }}</h2>
       <h2>{{ $t(`${type}.modules._type.type_description`) }}</h2>
-      <div v-for="module in modules" :key="module.moduleSubType" class="module-item" @click="handleModuleClick(module)">
+      <div v-for="module in modules" :key="`${module.moduleType}::${module.moduleSubType}`" class="module-item" @click="handleModuleClick(module)">
         <h3>{{ $t(`${module.moduleType}.modules.${module.moduleSubType}.subtype_name`) }}</h3>
         <h3>{{ $t(`planManage.modules.addModule.main_concept_${module.moduleConcept}`) }}</h3>
         <p>{{ $t(`${module.moduleType}.modules.${module.moduleSubType}.subtype_description`) }}</p>
@@ -27,7 +27,7 @@
   <div v-else class="module-category">
     <div v-for="(modules, concept) in filteredByConcept" :key="concept">
       <h2>{{ $t(`planManage.modules.addModule.main_concept_${concept}`) }}</h2>
-      <div v-for="module in modules" :key="module.moduleSubType" class="module-item" @click="handleModuleClick(module)">
+      <div v-for="module in modules" :key="`${module.moduleType}::${module.moduleSubType}`" class="module-item" @click="handleModuleClick(module)">
         <h3>{{ $t(`${module.moduleType}.modules.${module.moduleSubType}.subtype_name`) }}</h3>
         <h3>{{ $t(`${module.moduleType}.modules._type.type_name`) }}</h3>
         <p>{{ $t(`${module.moduleType}.modules.${module.moduleSubType}.subtype_description`) }}</p>
@@ -51,13 +51,13 @@ const plan = computed(() => {
 })
 
 import { ref, computed } from 'vue'
-import { getRegisteredModules, getModuleConfig } from '@/core/classic/modules/moduleCard/factories/moduleRegistry.ts'
+import { getRegisteredModules } from '@/core/classic/modules/moduleCard/factories/moduleRegistry.ts'
 
 // 新增响应式状态和计算属性
 const currentView = ref<'type' | 'concept'>('type')
 
 const allModules = computed(() => {
-  return getRegisteredModules().map(subType => getModuleConfig(subType)!)
+  return getRegisteredModules()
 })
 
 const filteredByType = computed(() => {

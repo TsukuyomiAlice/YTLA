@@ -2,6 +2,6 @@ import { createModuleFlowRegistry } from '@/core/classic/modules/moduleCard/flow
 import { createModuleRegistry } from '@/core/classic/modules/moduleCard/factories/moduleRegistry.ts'
 
 import { featuresModuleFlowManager } from '@/features/agile/modules/features/flows/featuresFlowManager.ts'
-createModuleFlowRegistry('features', featuresModuleFlowManager)
+createModuleFlowRegistry('agile', 'features', featuresModuleFlowManager)
 import { featuresModuleConfig } from '@/features/agile/modules/features/registries/featuresModuleConfig.ts'
-createModuleRegistry('features', featuresModuleConfig)
+createModuleRegistry('agile', 'features', featuresModuleConfig)

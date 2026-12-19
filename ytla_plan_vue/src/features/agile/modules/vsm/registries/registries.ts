@@ -2,6 +2,6 @@ import { createModuleFlowRegistry } from '@/core/classic/modules/moduleCard/flow
 import { createModuleRegistry } from '@/core/classic/modules/moduleCard/factories/moduleRegistry.ts'
 
 import { vsmModuleFlowManager } from '@/features/agile/modules/vsm/flows/vsmFlowManager.ts'
-createModuleFlowRegistry('vsm', vsmModuleFlowManager)
+createModuleFlowRegistry('agile', 'vsm', vsmModuleFlowManager)
 import { vsmModuleConfig } from '@/features/agile/modules/vsm/registries/vsmModuleConfig.ts'
-createModuleRegistry('vsm', vsmModuleConfig)
+createModuleRegistry('agile', 'vsm', vsmModuleConfig)

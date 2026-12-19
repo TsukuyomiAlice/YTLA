@@ -1,7 +1,8 @@
 <template>
   <ModuleFlowNavigator
     ref="flowNavigator"
-    module-type="assessment"
+    module-type="language"
+    module-sub-type="assessment"
     flow-name="assessment-main-steps"
     frame-type="main"
     @jump-to-step="handleJump"

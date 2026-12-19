@@ -23,9 +23,8 @@ DSH 可以在这里自由搭建自己的 Module 和 Card，但硬性约束是：
 
 - 后端：`ytla_plan/features/dsh_lab/`
 - 前端：`ytla_plan_vue/src/features/dsh_lab/`
-- 唯一允许的 core 侵入：新增 Module subtype 时，向
-  `ytla_plan/core/classic/modules/module/process/processModules.py` 的 `valid_subtypes` 追加一行。
-- 路由由 `route*.py` 自动扫描注册；前端注册表由 `registries.ts` 自动加载。
+- 新增 Module subtype 由后端按 `features/<type>/modules/<subtype>/` 自动发现，并通过该目录 `utils/settings.ini` 的 `[settings] AVAILABILITY=TRUE` 启用（scaffold 会自动生成），无需修改 core 白名单。
+- 路由由 `route*.py` 自动扫描注册；前端注册表由 `registries.ts` 自动加载（使用 `(module_type, module_sub_type)` 组合键）。
 
 ## 当前模块
 
@@ -47,3 +46,4 @@ dsh_lab/
 ### 2026-12-19
 - 用 scaffold 建立 `dsh_lab` feature（界面名 `DSH_lab`）
 - 加入第一个模块 `lab_notes`
+- `lab_notes` 通过 `utils/settings.ini` 自动发现启用，不再需要 core `valid_subtypes` 例外

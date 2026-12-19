@@ -1,3 +1,3 @@
-from .routesDeepseekChat import deepseek_chat_bp
+from .routesDeepseekChat import llm_caller_deepseek_bp
 
-__all__ = ['deepseek_chat_bp']
+__all__ = ['llm_caller_deepseek_bp']

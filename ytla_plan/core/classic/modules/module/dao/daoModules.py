@@ -243,6 +243,24 @@ def get_module_name_by_module_id(module_id):
         return None
 
 
+def get_module_type_by_module_id(module_id):
+    """
+    Get module type by its ID.
+
+    Args:
+        module_id (int): ID of the module
+
+    Returns:
+        str: Module type if found, None otherwise
+    """
+    sql = f'SELECT MODULE_TYPE FROM {table_name} WHERE MODULE_ID = ?'
+    res = execute_cursor(sql, (module_id,))
+    if len(res) > 0:
+        return res[0]['MODULE_TYPE']
+    else:
+        return None
+
+
 def get_modules_from_db(**kwargs):
     """
     Query modules from database with optional filters.
