@@ -5,6 +5,10 @@ The incubator is global on purpose: all Plans and Module instances share the
 same idea tracking space. See utils/config_database_sqlite.py.
 """
 
+import json
+import os
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 
 from ..const import constIdeaIncubator as const
@@ -17,6 +21,10 @@ class IdeaIncubatorValidationError(ValueError):
 
 class IdeaIncubatorNotFoundError(LookupError):
     """The requested idea does not exist."""
+
+
+class IdeaIncubatorBoardError(RuntimeError):
+    """Reading the Harness Board failed."""
 
 
 def _now() -> str:
@@ -214,3 +222,152 @@ def delete_idea(idea_id) -> dict:
     get_idea(resolved_id)
     dao.delete_idea(resolved_id)
     return {"idea_id": resolved_id}
+
+
+def _board_api_base(override=None) -> str:
+    if override is not None and override != "":
+        if not isinstance(override, str):
+            raise IdeaIncubatorValidationError("看板 API 地址必须是字符串")
+        raw = override
+    else:
+        raw = os.environ.get(const.BOARD_API_ENV) or const.BOARD_API_DEFAULT_BASE
+    return raw.strip().rstrip("/")
+
+
+def _fetch_board_items(api_base: str) -> list[dict]:
+    if not (api_base.startswith("http://") or api_base.startswith("https://")):
+        raise IdeaIncubatorBoardError(f"Harness Board API 地址配置无效：{api_base}")
+
+    url = f"{api_base}/harness_board/board"
+    request = urllib.request.Request(
+        url,
+        headers={"Accept": "application/json"},
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(
+            request, timeout=const.BOARD_API_TIMEOUT_SECONDS
+        ) as response:
+            raw_body = response.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        raise IdeaIncubatorBoardError(f"读取 Harness Board 失败：HTTP {exc.code}") from exc
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+        reason = getattr(exc, "reason", exc)
+        raise IdeaIncubatorBoardError(
+            f"无法连接 Harness Board（{api_base}）：{reason}"
+        ) from exc
+
+    try:
+        payload = json.loads(raw_body)
+    except (TypeError, ValueError) as exc:
+        raise IdeaIncubatorBoardError("Harness Board API 返回的不是有效 JSON") from exc
+    if not isinstance(payload, dict):
+        raise IdeaIncubatorBoardError("Harness Board API 返回格式不正确")
+    if payload.get("success") is False:
+        message = payload.get("message") or payload.get("error") or "未知错误"
+        raise IdeaIncubatorBoardError(f"Harness Board API 返回错误：{message}")
+    data = payload.get("data")
+    if not isinstance(data, dict) or not isinstance(data.get("items"), list):
+        raise IdeaIncubatorBoardError("Harness Board API 返回格式不正确：缺少 data.items")
+    return [item for item in data["items"] if isinstance(item, dict)]
+
+
+def _board_tags(value) -> list[str]:
+    if isinstance(value, str):
+        raw = value.split(",")
+    elif isinstance(value, (list, tuple)):
+        raw = value
+    else:
+        return []
+    tags = []
+    for part in raw:
+        if not isinstance(part, str):
+            continue
+        tag = part.strip()
+        if tag:
+            tags.append(tag)
+    return tags
+
+
+def _category_from_tags(tags: list[str]) -> str:
+    tag_set = set(tags)
+    for tag, category in const.BOARD_CATEGORY_TAGS:
+        if tag in tag_set:
+            return category
+    return const.DEFAULT_CATEGORY
+
+
+def _card_id(value) -> int | None:
+    if isinstance(value, bool):
+        return None
+    try:
+        card_id = int(value)
+    except (TypeError, ValueError):
+        return None
+    return card_id if card_id > 0 else None
+
+
+def _summary_notes(body: str) -> str:
+    text = body.strip()
+    if len(text) <= const.MAX_IMPORT_NOTES_CHARS:
+        return text
+    return text[: const.MAX_IMPORT_NOTES_CHARS - 1].rstrip() + "…"
+
+
+def import_board_ideas(payload=None) -> dict:
+    if payload is None:
+        payload = {}
+    if not isinstance(payload, dict):
+        raise IdeaIncubatorValidationError("请求体必须是 JSON 对象")
+
+    api_base = _board_api_base(payload.get("board_api_base"))
+    board_items = _fetch_board_items(api_base)
+
+    candidates = []
+    for item in board_items:
+        if item.get("kind") != "idea":
+            continue
+        tags = _board_tags(item.get("tags"))
+        if const.BOARD_DAILY_IDEA_TAG not in tags:
+            continue
+        card_id = _card_id(item.get("item_id"))
+        if card_id is None:
+            continue
+        candidates.append((card_id, item, tags))
+    candidates.sort(key=lambda entry: entry[0])
+
+    seen_ids = set(dao.list_board_card_ids())
+    imported = []
+    skipped_count = 0
+    now = _now()
+    for card_id, item, tags in candidates:
+        if card_id in seen_ids:
+            skipped_count += 1
+            continue
+        title_raw = item.get("title")
+        title = title_raw.strip() if isinstance(title_raw, str) else ""
+        if not title:
+            title = f"看板想法 #{card_id}"
+        if len(title) > const.MAX_TITLE_CHARS:
+            title = title[: const.MAX_TITLE_CHARS].rstrip()
+        body_raw = item.get("body")
+        notes = _summary_notes(body_raw if isinstance(body_raw, str) else "")
+        idea_id = dao.create_idea(
+            title,
+            _category_from_tags(tags),
+            const.DEFAULT_STATUS,
+            card_id,
+            "",
+            notes,
+            now,
+        )
+        seen_ids.add(card_id)
+        imported.append(get_idea(idea_id))
+
+    return {
+        "imported": imported,
+        "imported_count": len(imported),
+        "skipped_count": skipped_count,
+        "scanned_count": len(candidates),
+        "board_api_base": api_base,
+    }

@@ -19,8 +19,10 @@ File Update Date: 2026-12-19
 ## Concepts
 
 `idea_incubator` (Idea Incubator) is the second module in DSH_lab:
-view stats, filter by status/category, search, and browse ideas in the main area;
-create, edit, inspect, transition status, and delete ideas in the side panel.
+view stats, filter by status/category, search, and browse ideas in the main area,
+or use "Import from board" to pull Harness Board daily ideas in one click with
+imported/skipped counts; create, edit, inspect, transition status, and delete ideas
+in the side panel.
 
 ## Feature Package Directory
 
@@ -38,6 +40,9 @@ idea_incubator/
 ```
 
 ## Change History
+
+### 2026-12-20
+- Added the "Import from board" button to the main area; it shows imported/skipped counts and refreshes the list and stats
 
 ### 2026-12-19
 - Added the Idea Incubator frontend module

@@ -24,6 +24,7 @@ always reconstructed from HANDOFF.md + the board item.
 """
 
 import argparse
+import hashlib
 import json
 import logging
 import os
@@ -35,6 +36,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 from collections import OrderedDict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -67,6 +69,15 @@ DEFAULT_IDEA_TIMEOUT = 600
 DEFAULT_IDEA_RETRY_SECONDS = 1800
 DEFAULT_IDEA_HOUR = 9
 MAX_DAILY_IDEAS = 3
+PROCESSED_EVENT_HISTORY_LIMIT = 100
+INFLIGHT_STALE_SECONDS = 300
+WATCHER_MARKER_PREFIX = '[harness-watcher '
+WATCHER_MARKER_PATTERN = re.compile(
+    r'\[harness-watcher event_ids=([0-9,]*)\s+fingerprint=([0-9a-f]+)\s+outcome=([a-z_]+)\]'
+)
+IDEA_CONTEXT_RECENT_LIMIT = 15
+IDEA_CONTEXT_PENDING_LIMIT = 15
+IDEA_CONTEXT_TITLE_LIMIT = 80
 # Asia/Shanghai is UTC+8 all year round (no daylight saving time).
 IDEA_TIMEZONE = timezone(timedelta(hours=8))
 IDEA_CATEGORIES = ('framework', 'collaboration', 'feature')
@@ -95,6 +106,241 @@ class DshError(RuntimeError):
 
 def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z')
+
+
+def _event_id_int(event) -> int | None:
+    if not isinstance(event, dict):
+        return None
+    try:
+        value = int(event.get('event_id'))
+    except (TypeError, ValueError):
+        return None
+    return value if value > 0 else None
+
+
+def _canonical_event(event: dict) -> dict:
+    return {
+        'event_id': event.get('event_id'),
+        'item_id': event.get('item_id'),
+        'event_type': event.get('event_type'),
+        'actor': event.get('actor'),
+        'detail': event.get('detail'),
+        'created_at': event.get('created_at'),
+    }
+
+
+def _hash_payload(payload) -> str:
+    encoded = json.dumps(
+        payload,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(',', ':'),
+        default=str,
+    )
+    return hashlib.sha256(encoded.encode('utf-8')).hexdigest()[:12]
+
+
+def event_fingerprint(event: dict) -> str:
+    return _hash_payload(_canonical_event(event))
+
+
+def events_fingerprint(events: list[dict]) -> str:
+    return _hash_payload([event_fingerprint(event) for event in events])
+
+
+def build_watcher_marker(event_ids, fingerprint: str, outcome: str) -> str:
+    ids = ','.join(
+        str(event_id)
+        for event_id in sorted({
+            event_id for event_id in (_event_id_int({'event_id': raw}) for raw in event_ids)
+            if event_id is not None
+        })
+    )
+    return (
+        f'{WATCHER_MARKER_PREFIX}event_ids={ids} '
+        f'fingerprint={fingerprint} outcome={outcome}]'
+    )
+
+
+def compose_watcher_message(body: str, event_ids, fingerprint: str, outcome: str) -> str:
+    marker = build_watcher_marker(event_ids, fingerprint, outcome)
+    separator = '\n\n---\n'
+    text = (body or '').strip()
+    max_body = max(0, MAX_BOARD_MESSAGE - len(separator) - len(marker))
+    if len(text) > max_body:
+        suffix = '\n\n[内容已截断]'
+        keep = max(0, max_body - len(suffix))
+        text = text[:keep] + suffix
+    if not text:
+        return marker
+    return f'{text}{separator}{marker}'
+
+
+def _parse_watcher_marker(body: str) -> dict | None:
+    if not isinstance(body, str):
+        return None
+    match = WATCHER_MARKER_PATTERN.search(body)
+    if not match:
+        return None
+    ids_raw = match.group(1)
+    event_ids = sorted(
+        int(part) for part in ids_raw.split(',') if part.strip().isdigit()
+    )
+    return {
+        'event_ids': event_ids,
+        'fingerprint': match.group(2),
+        'outcome': match.group(3),
+    }
+
+
+def find_watcher_marker(item: dict, event_ids, fingerprint: str) -> dict | None:
+    target_ids = sorted({
+        event_id for event_id in (_event_id_int({'event_id': raw}) for raw in event_ids)
+        if event_id is not None
+    })
+    comments = item.get('comments') if isinstance(item, dict) else None
+    if not isinstance(comments, list):
+        return None
+    for comment in comments:
+        if not isinstance(comment, dict):
+            continue
+        if comment.get('author') != 'deepseek_harness':
+            continue
+        marker = _parse_watcher_marker(comment.get('body') or '')
+        if (
+            marker
+            and marker['event_ids'] == target_ids
+            and marker['fingerprint'] == fingerprint
+        ):
+            return marker
+    return None
+
+
+def build_inflight_record(
+    run_id: str,
+    item_id: int,
+    action: str,
+    events: list[dict],
+    started_at: str | None = None,
+) -> dict:
+    entries = []
+    event_ids = []
+    for event in events:
+        event_id = _event_id_int(event)
+        if event_id is None or event_id in event_ids:
+            continue
+        event_ids.append(event_id)
+        entries.append({
+            'event_id': event_id,
+            'item_id': event.get('item_id', item_id),
+            'event_type': event.get('event_type'),
+            'fingerprint': event_fingerprint(event),
+        })
+    return {
+        'run_id': run_id,
+        'pid': os.getpid(),
+        'event_id': event_ids[-1] if event_ids else None,
+        'event_ids': sorted(event_ids),
+        'item_id': item_id,
+        'action': action,
+        'started_at': started_at or now_iso(),
+        'fingerprint': events_fingerprint(events),
+        'events': entries,
+    }
+
+
+def _processed_event_records(
+    events: list[dict],
+    action: str,
+    outcome: str,
+    run_id: str,
+    group_fingerprint: str | None = None,
+    processed_at: str | None = None,
+) -> list[dict]:
+    stamp = processed_at or now_iso()
+    fingerprint = group_fingerprint or events_fingerprint(events)
+    records = []
+    seen = set()
+    for event in events:
+        event_id = _event_id_int(event)
+        if event_id is None or event_id in seen:
+            continue
+        seen.add(event_id)
+        records.append({
+            'event_id': event_id,
+            'item_id': event.get('item_id'),
+            'event_type': event.get('event_type'),
+            'action': action,
+            'outcome': outcome,
+            'fingerprint': event_fingerprint(event),
+            'group_fingerprint': fingerprint,
+            'processed_at': stamp,
+            'run_id': run_id,
+        })
+    return records
+
+
+def _processed_records_from_inflight(
+    inflight: dict,
+    outcome: str,
+    run_id: str,
+    processed_at: str | None = None,
+) -> list[dict]:
+    stamp = processed_at or now_iso()
+    action = str(inflight.get('action') or 'unknown')
+    item_id = inflight.get('item_id')
+    group_fingerprint = str(inflight.get('fingerprint') or '')
+    records = []
+    seen = set()
+    entries = inflight.get('events')
+    if isinstance(entries, list):
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            event_id = _event_id_int(entry)
+            if event_id is None or event_id in seen:
+                continue
+            seen.add(event_id)
+            records.append({
+                'event_id': event_id,
+                'item_id': entry.get('item_id', item_id),
+                'event_type': entry.get('event_type'),
+                'action': action,
+                'outcome': outcome,
+                'fingerprint': entry.get('fingerprint') or group_fingerprint,
+                'group_fingerprint': group_fingerprint,
+                'processed_at': stamp,
+                'run_id': run_id,
+            })
+    if not records:
+        raw_ids = inflight.get('event_ids')
+        if not isinstance(raw_ids, list):
+            raw_ids = [inflight.get('event_id')] if inflight.get('event_id') else []
+        for raw in raw_ids:
+            event_id = _event_id_int({'event_id': raw})
+            if event_id is None or event_id in seen:
+                continue
+            seen.add(event_id)
+            records.append({
+                'event_id': event_id,
+                'item_id': item_id,
+                'event_type': None,
+                'action': action,
+                'outcome': outcome,
+                'fingerprint': group_fingerprint,
+                'group_fingerprint': group_fingerprint,
+                'processed_at': stamp,
+                'run_id': run_id,
+            })
+    return records
+
+
+def inflight_age_seconds(inflight: dict, now: datetime | None = None) -> float | None:
+    started = _utc_iso_to_datetime(inflight.get('started_at'))
+    if started is None:
+        return None
+    current = now.astimezone(timezone.utc) if now else datetime.now(timezone.utc)
+    return max(0.0, (current - started).total_seconds())
 
 
 def setup_logging(log_path: Path) -> None:
@@ -218,6 +464,9 @@ class BoardApi:
     def item(self, item_id: int) -> dict:
         return self._request(f'/harness_board/items/{item_id}')['data']['item']
 
+    def board(self) -> dict:
+        return self._request('/harness_board/board')['data']
+
     def respond(self, item_id: int, message: str, status: str) -> dict:
         return self._request(
             '/harness_board/agent/respond',
@@ -238,6 +487,7 @@ class WatcherState:
         self.path = path
         self.dry_run = dry_run
         self.data: dict = {}
+        self.run_id = uuid.uuid4().hex
 
     def load(self) -> dict:
         if self.path.is_file():
@@ -247,7 +497,62 @@ class WatcherState:
                     self.data = raw
             except (OSError, ValueError) as exc:
                 LOGGER.warning('状态文件无法读取，将重新初始化：%s', exc)
+        self.ensure_defaults()
         return self.data
+
+    def ensure_defaults(self) -> None:
+        if not isinstance(self.data, dict):
+            self.data = {}
+        if 'inflight_event' not in self.data:
+            self.data['inflight_event'] = None
+        elif self.data['inflight_event'] is not None and not isinstance(
+            self.data['inflight_event'], dict
+        ):
+            LOGGER.warning('状态文件中的 inflight_event 格式异常，已重置为 None')
+            self.data['inflight_event'] = None
+        if 'processed_events' not in self.data:
+            self.data['processed_events'] = []
+        elif not isinstance(self.data['processed_events'], list):
+            LOGGER.warning('状态文件中的 processed_events 格式异常，已重置为空数组')
+            self.data['processed_events'] = []
+
+    def inflight_event(self) -> dict | None:
+        value = self.data.get('inflight_event')
+        return value if isinstance(value, dict) else None
+
+    def set_inflight_event(self, inflight: dict) -> None:
+        self.data['inflight_event'] = inflight
+
+    def clear_inflight_event(self) -> None:
+        self.data['inflight_event'] = None
+
+    def processed_events(self) -> list[dict]:
+        value = self.data.get('processed_events')
+        if not isinstance(value, list):
+            return []
+        return [entry for entry in value if isinstance(entry, dict)]
+
+    def processed_event_ids(self) -> set[int]:
+        event_ids = set()
+        for entry in self.processed_events():
+            event_id = _event_id_int(entry)
+            if event_id is not None:
+                event_ids.add(event_id)
+        return event_ids
+
+    def record_processed_events(self, records: list[dict]) -> None:
+        if not records:
+            return
+        new_ids = {
+            event_id for event_id in (_event_id_int(record) for record in records)
+            if event_id is not None
+        }
+        merged = [
+            entry for entry in self.processed_events()
+            if _event_id_int(entry) not in new_ids
+        ]
+        merged.extend(records)
+        self.data['processed_events'] = merged[-PROCESSED_EVENT_HISTORY_LIMIT:]
 
     def save(self) -> None:
         if self.dry_run:
@@ -412,7 +717,143 @@ Rules for this phase:
 '''
 
 
-def build_idea_prompt(today: str, existing_count: int, max_new: int, max_total: int) -> str:
+def _idea_tags(raw) -> set[str]:
+    if isinstance(raw, str):
+        parts = raw.split(',')
+    elif isinstance(raw, (list, tuple)):
+        parts = raw
+    else:
+        return set()
+    tags = set()
+    for part in parts:
+        if not isinstance(part, str):
+            continue
+        tag = part.strip()
+        if tag:
+            tags.add(tag)
+    return tags
+
+
+def _idea_category(tags: set[str]) -> str:
+    for category in IDEA_CATEGORIES:
+        if f'idea-{category}' in tags:
+            return category
+    return 'unknown'
+
+
+def _truncate_idea_title(value, limit: int = IDEA_CONTEXT_TITLE_LIMIT) -> str:
+    text = ' '.join(str(value or '').split())
+    if len(text) <= limit:
+        return text
+    return text[:max(0, limit - 1)] + '…'
+
+
+def _idea_card_date(item: dict) -> str:
+    raw = item.get('created_at')
+    parsed = _utc_iso_to_datetime(raw)
+    if parsed is not None:
+        return parsed.astimezone(IDEA_TIMEZONE).strftime('%Y-%m-%d')
+    return str(raw or '')[:10]
+
+
+def _idea_context_sort_key(item: dict) -> tuple[str, int]:
+    try:
+        item_id = int(item.get('item_id') or 0)
+    except (TypeError, ValueError):
+        item_id = 0
+    return (str(item.get('created_at') or ''), item_id)
+
+
+def _idea_context_entry(item: dict, tags: set[str]) -> dict:
+    return {
+        'item_id': item.get('item_id'),
+        'title': _truncate_idea_title(item.get('title')),
+        'category': _idea_category(tags),
+        'status': item.get('status') or '',
+        'date': _idea_card_date(item),
+    }
+
+
+def collect_idea_context(board_data: dict) -> dict:
+    if not isinstance(board_data, dict):
+        raise ValueError('看板 API 返回格式异常')
+    items = board_data.get('items')
+    if not isinstance(items, list):
+        raise ValueError('看板 API 返回缺少 items 数组')
+
+    recent = []
+    pending = []
+    for item in items:
+        if not isinstance(item, dict) or item.get('kind') != 'idea':
+            continue
+        tags = _idea_tags(item.get('tags'))
+        entry = _idea_context_entry(item, tags)
+        if 'daily-idea' in tags:
+            recent.append((_idea_context_sort_key(item), entry))
+        if item.get('waiting_on') == 'human' and item.get('status') != 'done':
+            pending.append((_idea_context_sort_key(item), entry))
+
+    recent.sort(key=lambda pair: pair[0], reverse=True)
+    pending.sort(key=lambda pair: pair[0], reverse=True)
+    return {
+        'recent_daily_ideas': [entry for _, entry in recent[:IDEA_CONTEXT_RECENT_LIMIT]],
+        'pending_human_ideas': [entry for _, entry in pending[:IDEA_CONTEXT_PENDING_LIMIT]],
+    }
+
+
+def fetch_idea_context(api: BoardApi) -> dict | None:
+    try:
+        context = collect_idea_context(api.board())
+    except Exception as exc:
+        LOGGER.warning('收集每日 idea 看板摘要失败，降级为不注入摘要：%s', exc)
+        return None
+    LOGGER.info(
+        '已收集每日 idea 看板摘要：recent_daily=%s pending_human=%s',
+        len(context['recent_daily_ideas']),
+        len(context['pending_human_ideas']),
+    )
+    return context
+
+
+def _format_idea_context(context: dict | None) -> str:
+    if context is None:
+        return ''
+    recent = context.get('recent_daily_ideas')
+    pending = context.get('pending_human_ideas')
+    recent = recent if isinstance(recent, list) else []
+    pending = pending if isinstance(pending, list) else []
+
+    def render(entries: list) -> str:
+        lines = []
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            item_id = entry.get('item_id')
+            prefix = f'#{item_id} ' if item_id is not None else ''
+            lines.append(
+                f'- {prefix}[{entry.get("category") or "unknown"}] '
+                f'{entry.get("title") or ""}'
+                f'（状态：{entry.get("status") or "unknown"}，'
+                f'日期：{entry.get("date") or "unknown"}）'
+            )
+        return '\n'.join(lines) if lines else '（暂无）'
+
+    return (
+        '近期已提出想法（请避免重复；如确有延续价值需说明差异或直接跳过）：\n'
+        f'{render(recent)}\n'
+        '仍待人类确认的想法：\n'
+        f'{render(pending)}\n\n'
+    )
+
+
+def build_idea_prompt(
+    today: str,
+    existing_count: int,
+    max_new: int,
+    max_total: int,
+    idea_context: dict | None = None,
+) -> str:
+    context_block = _format_idea_context(idea_context)
     return f'''You are DeepSeek Harness, the automatic worker for the YTLA Harness Board.
 
 This is the automatic DAILY IDEA phase. The watcher checks once per day (Asia/Shanghai, after {DEFAULT_IDEA_HOUR:02d}:00) whether DeepSeek should propose ideas for the day.
@@ -424,7 +865,7 @@ Ideas already created today: {existing_count}
 Hard daily cap: {max_total} (all categories combined)
 Ideas you may propose now: 0-{max_new}
 
-Human-agreed scope for daily ideas:
+{context_block}Human-agreed scope for daily ideas:
 1. framework: improve the project itself / the underlying framework. These ideas touch core, so the card body MUST first present a concrete plan (goal, scope, approach, risks, affected files) and MUST NOT be marked ready to implement immediately.
 2. collaboration: improve how the human and DeepSeek collaborate. If you are confident, set ready_to_implement to true and explain the scope in the body; otherwise set it to false and explain what still needs a decision. The human confirms by moving the idea card to `doing`.
 3. feature: new features / functions. Implement experiments in the `dsh_lab` feature first, then the human can migrate them to a proper feature. Set ready_to_implement to true when confident and specify the planned scope.
@@ -673,9 +1114,16 @@ def maybe_handle_daily_ideas(
     state.save()
 
     try:
+        idea_context = fetch_idea_context(api)
         final_answer = run_dsh(
             dsh_cli,
-            build_idea_prompt(today, existing_count, max_new, MAX_DAILY_IDEAS),
+            build_idea_prompt(
+                today,
+                existing_count,
+                max_new,
+                MAX_DAILY_IDEAS,
+                idea_context,
+            ),
             permission_mode='read-only',
             api_key=api_key,
             timeout=idea_timeout,
@@ -743,8 +1191,164 @@ def error_message(prefix: str, error: Exception) -> str:
     return f'{prefix}：{text}\n\n可以重新更新这张卡来再触发一次；详细情况见 watcher.log。'
 
 
+def build_inflight_interrupt_message(
+    inflight: dict,
+    stale: bool,
+    age_seconds: float | None,
+) -> str:
+    event_ids = inflight.get('event_ids')
+    if not isinstance(event_ids, list) or not event_ids:
+        event_ids = [inflight.get('event_id')] if inflight.get('event_id') else []
+    ids_text = ', '.join(str(event_id) for event_id in event_ids) or '（未知）'
+    started_at = inflight.get('started_at') or '（未知）'
+    age_text = f'{int(age_seconds)} 秒' if age_seconds is not None else '未知'
+    run_id = inflight.get('run_id') or '（未知）'
+    pid = inflight.get('pid') if inflight.get('pid') is not None else '（未知）'
+    classification = (
+        '陈旧标记（来自已结束的进程）'
+        if stale
+        else '当前进程残留标记'
+    )
+    return (
+        '自动执行在处理过程中被中断，Watcher 没有自动重跑，以免重复修改文件或重复执行指令。\n\n'
+        f'- 触发事件：{ids_text}\n'
+        f'- 动作：{inflight.get("action") or "（未知）"}\n'
+        f'- 开始时间：{started_at}（已过 {age_text}）\n'
+        f'- 运行标识：{run_id}（pid={pid}，{classification}）\n\n'
+        '请检查工作区中是否已有部分修改；确认后如需继续，请把这张卡片重新移入 '
+        f'`{board_const.WATCHER_APPROVAL_STATUS}` 再次授权执行。详细情况见 watcher.log。'
+    )
+
+
+def recover_inflight(
+    api: BoardApi,
+    state: WatcherState,
+    dry_run: bool = False,
+    now: datetime | None = None,
+) -> bool:
+    inflight = state.inflight_event()
+    if not inflight:
+        return False
+
+    action = str(inflight.get('action') or 'reply')
+    raw_item_id = inflight.get('item_id')
+    try:
+        item_id = int(raw_item_id)
+    except (TypeError, ValueError):
+        item_id = None
+    raw_event_ids = inflight.get('event_ids')
+    if not isinstance(raw_event_ids, list):
+        raw_event_ids = [inflight.get('event_id')] if inflight.get('event_id') else []
+    event_ids = sorted({
+        event_id for event_id in (
+            _event_id_int({'event_id': raw}) for raw in raw_event_ids
+        ) if event_id is not None
+    })
+    started_at = inflight.get('started_at')
+    run_id = str(inflight.get('run_id') or '')
+    pid = inflight.get('pid')
+    age = inflight_age_seconds(inflight, now)
+    same_process = bool(run_id) and run_id == state.run_id
+    stale = not same_process
+    aged = age is not None and age >= INFLIGHT_STALE_SECONDS
+    LOGGER.warning(
+        '发现未清理的 inflight：action=%s item=%s event_ids=%s started_at=%s age=%s '
+        'run_id=%s pid=%s 分类=%s%s',
+        action,
+        raw_item_id,
+        event_ids,
+        started_at,
+        f'{int(age)}s' if age is not None else 'unknown',
+        run_id or 'unknown',
+        pid,
+        'stale(旧进程)' if stale else 'current_process_leftover(当前进程残留)',
+        '（已过期）' if aged else '',
+    )
+
+    if dry_run:
+        LOGGER.warning('dry-run：检测到 inflight，但不写回看板也不清理状态')
+        return True
+
+    if item_id is None or item_id <= 0:
+        LOGGER.warning('inflight 缺少合法的 item_id，清理标记')
+        state.clear_inflight_event()
+        state.save()
+        return True
+
+    if action not in ('execute', 'reply'):
+        LOGGER.warning(
+            'inflight 动作类型未知（%s），按有副作用执行处理，等待人类重新确认',
+            action,
+        )
+        action = 'execute'
+
+    group_fingerprint = str(inflight.get('fingerprint') or '')
+    try:
+        item = api.item(item_id)
+    except BoardApiError as exc:
+        if exc.status == 404:
+            LOGGER.warning('inflight 引用的看板条目不存在，清理标记：item=%s', item_id)
+            records = _processed_records_from_inflight(
+                inflight, 'interrupted_missing_item', state.run_id
+            )
+            state.record_processed_events(records)
+            state.clear_inflight_event()
+            state.save()
+            return True
+        LOGGER.warning('恢复 inflight 时读取看板条目失败，将在下次轮询重试：%s', exc)
+        raise
+
+    if action == 'execute':
+        marker = find_watcher_marker(item, event_ids, group_fingerprint)
+        if marker:
+            LOGGER.info(
+                '看板已存在该 inflight 的处理记录（outcome=%s），跳过重复写回：item=%s',
+                marker.get('outcome'),
+                item_id,
+            )
+            outcome = marker.get('outcome') or 'interrupted'
+        else:
+            message = compose_watcher_message(
+                build_inflight_interrupt_message(inflight, stale, age),
+                event_ids,
+                group_fingerprint,
+                'interrupted',
+            )
+            api.respond(item_id, message, 'review')
+            LOGGER.warning(
+                '已向看板条目 #%s 追加执行中断说明，并置为 review/waiting_on=human',
+                item_id,
+            )
+            outcome = 'interrupted'
+        records = _processed_records_from_inflight(inflight, outcome, state.run_id)
+        state.record_processed_events(records)
+        state.clear_inflight_event()
+        state.save()
+        return True
+
+    # Reply phase has no workspace side effects: safe to retry unless the
+    # reply comment was already written to the board before the crash.
+    marker = find_watcher_marker(item, event_ids, group_fingerprint)
+    if marker:
+        LOGGER.info(
+            '回复已写回看板（outcome=%s），记录为已处理并清理 inflight：item=%s',
+            marker.get('outcome'),
+            item_id,
+        )
+        outcome = marker.get('outcome') or 'completed'
+        state.record_processed_events(
+            _processed_records_from_inflight(inflight, outcome, state.run_id)
+        )
+    else:
+        LOGGER.info('回复阶段无副作用，清理 inflight 后允许事件安全重试：item=%s', item_id)
+    state.clear_inflight_event()
+    state.save()
+    return True
+
+
 def handle_item(
     api: BoardApi,
+    state: WatcherState,
     dsh_cli: Path,
     api_key: str | None,
     item_id: int,
@@ -762,6 +1366,11 @@ def handle_item(
         raise
 
     action = action_for_events(events)
+    event_ids = [
+        event_id for event_id in (_event_id_int(event) for event in events)
+        if event_id is not None
+    ]
+    fingerprint = events_fingerprint(events)
     LOGGER.info(
         '处理看板条目 #%s，动作=%s，触发事件=%s',
         item_id,
@@ -769,9 +1378,39 @@ def handle_item(
         [event.get('event_id') for event in events],
     )
 
+    existing_marker = find_watcher_marker(item, event_ids, fingerprint)
+    if existing_marker:
+        LOGGER.info(
+            '看板已有这些事件的 Watcher 处理记录（outcome=%s），跳过重复处理：item=%s events=%s',
+            existing_marker.get('outcome'),
+            item_id,
+            event_ids,
+        )
+        if not dry_run:
+            state.record_processed_events(_processed_event_records(
+                events,
+                action,
+                existing_marker.get('outcome') or 'completed',
+                state.run_id,
+                fingerprint,
+            ))
+            state.save()
+        return
+
     if dry_run:
         LOGGER.info('dry-run：不会调用 DSH，也不会写回看板（item #%s, action=%s）', item_id, action)
         return
+
+    inflight = build_inflight_record(state.run_id, item_id, action, events)
+    state.set_inflight_event(inflight)
+    state.save()
+    LOGGER.info(
+        '已写入 inflight 标记：item=%s action=%s events=%s run_id=%s',
+        item_id,
+        action,
+        event_ids,
+        state.run_id,
+    )
 
     prompt = (
         build_execute_prompt(item, events)
@@ -797,29 +1436,39 @@ def handle_item(
         LOGGER.error('DSH headless 处理失败 item=%s action=%s：%s', item_id, action, exc)
         try:
             fresh = api.item(item_id)
-            api.respond(
-                item_id,
+            message = compose_watcher_message(
                 error_message(
                     '自动执行失败' if action == 'execute' else '自动回应失败',
                     exc,
                 ),
-                response_status(fresh),
+                event_ids,
+                fingerprint,
+                'failed',
             )
+            api.respond(item_id, message, response_status(fresh))
         except Exception as post_exc:
             LOGGER.error('失败信息也无法写回看板：%s', post_exc)
             raise
+        state.record_processed_events(
+            _processed_event_records(events, action, 'failed', state.run_id, fingerprint)
+        )
+        state.clear_inflight_event()
+        state.save()
         return
 
-    if len(final_answer) > MAX_BOARD_MESSAGE:
-        final_answer = final_answer[:MAX_BOARD_MESSAGE] + '\n\n[内容已截断]'
-
+    message = compose_watcher_message(final_answer, event_ids, fingerprint, 'completed')
     fresh = api.item(item_id)
-    api.respond(item_id, final_answer, response_status(fresh))
+    api.respond(item_id, message, response_status(fresh))
+    state.record_processed_events(
+        _processed_event_records(events, action, 'completed', state.run_id, fingerprint)
+    )
+    state.clear_inflight_event()
+    state.save()
     LOGGER.info(
         '已写回看板 item=%s action=%s answer_chars=%s',
         item_id,
         action,
-        len(final_answer),
+        len(message),
     )
 
 
@@ -833,6 +1482,7 @@ def process_once(
     execute_timeout: int,
     dry_run: bool,
 ) -> bool:
+    recover_inflight(api, state, dry_run)
     after = int(state.data.get('last_event_id') or 0)
     feed = api.events(after, max_batch)
     events = feed.get('events') or []
@@ -847,13 +1497,34 @@ def process_once(
             continue
         human_groups.setdefault(int(event['item_id']), []).append(event)
 
+    processed_ids = state.processed_event_ids()
     for item_id, group in human_groups.items():
+        pending_group = [
+            event for event in group
+            if _event_id_int(event) not in processed_ids
+        ]
+        skipped = len(group) - len(pending_group)
+        if not pending_group:
+            LOGGER.info(
+                '跳过已处理事件：item=%s events=%s',
+                item_id,
+                [_event_id_int(event) for event in group],
+            )
+            continue
+        if skipped:
+            LOGGER.info(
+                '跳过组内已处理事件：item=%s skipped=%s events=%s',
+                item_id,
+                skipped,
+                [_event_id_int(event) for event in group if event not in pending_group],
+            )
         handle_item(
             api,
+            state,
             dsh_cli,
             api_key,
             item_id,
-            group,
+            pending_group,
             reply_timeout,
             execute_timeout,
             dry_run,

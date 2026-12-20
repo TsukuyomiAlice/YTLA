@@ -83,13 +83,24 @@ POST /harness_board/agent/respond
 
 The default result status is `review` / `waiting_on=human`. If the card was already `done`, the watcher preserves `done` instead of reopening it.
 
+Each comment written by the watcher ends with an audit marker such as `[harness-watcher event_ids=98 fingerprint=ab12cd34ef56 outcome=completed]`. The watcher checks existing comments for the same event ids and fingerprint before writing, so a reply retried after a crash does not duplicate the comment. Reply processing is allowed to retry after a crash because it has no workspace side effects.
+
 ## 6. Execution phase
 
 Permission: `DSH_PERMISSION_MODE=workspace-write`.
 
 The headless agent may edit files in the project workspace, run tests, and update `HANDOFF.md` when meaningful. It must not commit, push, create branches, or write the board directly.
 
-The watcher posts the final summary to the card and leaves it in `review` for human inspection.
+Before invoking DSH, the watcher persists an `inflight_event` record in `watcher_state.json` (event ids, item id, action, start time, run id, fingerprint). After the summary is written back, it clears the record and adds the event ids to `processed_events`. The watcher posts the final summary to the card and leaves it in `review` for human inspection.
+
+If the watcher is interrupted during an execution (crash, kill, or restart), the leftover `inflight_event` is handled on startup or the next poll:
+
+- the execution is **not** replayed automatically, because files or commands may already have been touched;
+- the watcher logs the stale/current-process classification and age, appends an interruption explanation to the card, and sets it to `review` / `waiting_on=human`;
+- the interrupted event ids are recorded as processed so the old approval event does not trigger another run;
+- the human checks the workspace and, if continuation is intended, moves the card into `doing` again, which creates a new approval event.
+
+If the watcher crashed after the summary comment was already posted but before the state file was saved, the audit marker in the comment lets recovery recognize the completed work and skip a duplicate write. An empty `inflight_event` (or missing field in an old state file) means there was no interrupted run; old state files load with backward-compatible defaults.
 
 ## 7. Daily idea phase
 
@@ -99,6 +110,10 @@ Quota and permissions:
 
 - At most **3 idea cards per Asia/Shanghai calendar day**, all categories combined. The remaining quota is passed to DSH with `0-<remaining>`.
 - DSH runs with `DSH_PERMISSION_MODE=read-only`. It must not edit files, update `HANDOFF.md`, or call board write APIs/CLI. It may read the board (`brief`, `show`, `events`) to avoid duplicates.
+- Before invoking DSH, the watcher reads the board through the existing read-only API (`GET /harness_board/board`) and injects two summaries into the idea prompt:
+  - recent `daily-idea` cards (title, category, status, date; limited in count and with long titles truncated), so DSH avoids repeating ideas or explains the difference if a continuation is intended;
+  - `idea` cards still at `waiting_on=human`, so DSH can carry pending ideas forward instead of proposing duplicates.
+- If reading the board for those summaries fails, the watcher logs a warning and runs the idea phase with the base prompt (no summaries). The summary read never blocks or fails the daily idea phase.
 - DSH returns only a JSON object:
   `{"ideas": [{"category": "framework|collaboration|feature", "ready_to_implement": bool, "title": "...", "body": "...", "priority": "low|medium|high|urgent", "tags": [...]}]}`
 - The watcher validates and caps the list, then calls `POST /harness_board/agent/idea` once per idea. The board creates each card with `kind=idea`, `author=deepseek_harness`, `status=review`, `waiting_on=human`.
@@ -163,6 +178,44 @@ DATA_SOURCE_PATH/deepseek_harness/harness_board/watcher.log
 
 The watcher has one process lock. It stores the last consumed event id and only advances after the batch is processed. A restart continues from that cursor. The same file also stores the daily idea date, status, count, card ids, and last attempt time so restarts cannot exceed the daily quota.
 
+Event-processing recovery fields (backward-compatible; missing values default to `inflight_event: null` and `processed_events: []`):
+
+```json
+{
+  "inflight_event": {
+    "run_id": "a1b2c3d4e5f6...",
+    "pid": 1234,
+    "event_id": 98,
+    "event_ids": [98],
+    "item_id": 11,
+    "action": "execute",
+    "started_at": "2026-12-20T02:34:10Z",
+    "fingerprint": "ab12cd34ef56",
+    "events": [
+      {"event_id": 98, "item_id": 11, "event_type": "item_moved", "fingerprint": "12ab34cd56ef"}
+    ]
+  },
+  "processed_events": [
+    {
+      "event_id": 98,
+      "item_id": 11,
+      "event_type": "item_moved",
+      "action": "execute",
+      "outcome": "completed",
+      "fingerprint": "12ab34cd56ef",
+      "group_fingerprint": "ab12cd34ef56",
+      "processed_at": "2026-12-20T02:45:00Z",
+      "run_id": "a1b2c3d4e5f6..."
+    }
+  ]
+}
+```
+
+- `inflight_event` is written before DSH starts and cleared after the result/error is handled. `run_id` and `pid` distinguish the current process from a stale marker left by a previous process; `started_at` and age are logged when recovering.
+- `processed_events` keeps a capped recent history (last 100 events) of handled event ids and fingerprints. On replay after a crash, already processed events are skipped. `outcome` is one of `completed`, `failed`, `interrupted`, or `already_processed`.
+- `event_ids`/`fingerprint` also appear in the watcher comment marker for board-side dedupe if the state file is behind the board.
+- The watcher still uses one process lock, one cursor, and only the board API; it never writes the board SQLite tables directly.
+
 The board database remains one global SQLite database. The watcher only uses the board API and does not read or write board tables directly.
 
 ## 10. Environment variables
@@ -183,7 +236,7 @@ The board database remains one global SQLite database. The watcher only uses the
 - One watcher process; no multi-worker claim yet.
 - Execution is authorized by the `doing` lane, not a separate approval button.
 - DSH headless tools can still do things inside the workspace after execution permission; the prompt forbids commits and board writes, but this is not yet an OS-level guarantee.
-- A crash during a long execution can cause the same event to be retried; cursor-based idempotency can be hardened later.
+- Crash recovery is not strictly exactly-once: there is a window where files were changed but the completion marker was not persisted. The watcher therefore never auto-replays an interrupted execution; it posts an interruption note and waits for the human to move the card into `doing` again. Reply phases are safe to retry and deduped by event id/fingerprint.
 - The daily idea phase catches up only for the current Asia/Shanghai day; if the watcher is off for whole days, those days' ideas are not backfilled.
-- Deleting `watcher_state.json` resets the daily quota guard; the state file is the source of truth for the 3-per-day cap.
+- Deleting `watcher_state.json` resets the daily quota guard and the event-processing history; the state file is the source of truth for the 3-per-day cap and crash recovery. Existing board comment markers still prevent duplicate replies for the same event group.
 - The event table starts with the schema-2 migration; cards created before that have no historical events.

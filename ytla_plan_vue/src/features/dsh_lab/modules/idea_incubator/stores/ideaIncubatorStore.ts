@@ -3,6 +3,7 @@ import { IdeaIncubatorService } from '@/features/dsh_lab/modules/idea_incubator/
 import type {
   IdeaIncubatorForm,
   IdeaIncubatorIdea,
+  IdeaIncubatorImportResult,
   IdeaIncubatorOption,
   IdeaIncubatorPayload,
   IdeaIncubatorStats,
@@ -62,6 +63,10 @@ export const useIdeaIncubatorStore = defineStore('ideaIncubator', {
 
     deleting: false,
     deleteError: null as string | null,
+
+    importing: false,
+    importResult: null as IdeaIncubatorImportResult | null,
+    importError: null as string | null,
   }),
 
   getters: {
@@ -159,6 +164,32 @@ export const useIdeaIncubatorStore = defineStore('ideaIncubator', {
       } catch {
         // The top-level error state handles this.
       }
+    },
+
+    async importFromBoard(): Promise<boolean> {
+      this.importing = true
+      this.importResult = null
+      this.importError = null
+      try {
+        const result = await ideaIncubatorService.importFromBoard()
+        this.importResult = result
+        try {
+          await this.fetchIdeas(false)
+        } catch {
+          // fetchIdeas records the list error; the import itself succeeded.
+        }
+        return true
+      } catch (error) {
+        this.importError = this.errorMessage(error, '从看板导入失败')
+        return false
+      } finally {
+        this.importing = false
+      }
+    },
+
+    clearImportNotice() {
+      this.importResult = null
+      this.importError = null
     },
 
     setStatusFilter(filter: string) {

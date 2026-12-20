@@ -31,6 +31,14 @@ export interface IdeaIncubatorListData {
   stats: IdeaIncubatorStats
 }
 
+export interface IdeaIncubatorImportResult {
+  imported: IdeaIncubatorIdea[]
+  imported_count: number
+  skipped_count: number
+  scanned_count: number
+  board_api_base: string
+}
+
 export interface IdeaIncubatorPayload {
   title: string
   category: string

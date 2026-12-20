@@ -1,5 +1,6 @@
 import type {
   IdeaIncubatorIdea,
+  IdeaIncubatorImportResult,
   IdeaIncubatorListData,
   IdeaIncubatorPayload,
 } from '@/features/dsh_lab/modules/idea_incubator/definitions/ideaIncubatorTypes.ts'
@@ -10,6 +11,18 @@ export class IdeaIncubatorService {
   async getIdeas(): Promise<IdeaIncubatorListData> {
     const data = await this.request<{ success: boolean; data: IdeaIncubatorListData }>(
       '/dsh_lab/idea_incubator/ideas',
+    )
+    return data.data
+  }
+
+  async importFromBoard(): Promise<IdeaIncubatorImportResult> {
+    const data = await this.request<{ success: boolean; data: IdeaIncubatorImportResult }>(
+      '/dsh_lab/idea_incubator/ideas/import_board',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      },
     )
     return data.data
   }

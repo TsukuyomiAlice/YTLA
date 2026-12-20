@@ -91,6 +91,24 @@ def get_idea(idea_id: int) -> dict | None:
     return rows[0] if rows else None
 
 
+def list_board_card_ids() -> set[int]:
+    ensure_schema()
+    rows = sqliteConnector.execute_cursor(
+        DB_NAME,
+        f"""
+        SELECT BOARD_CARD_ID
+        FROM {IDEA_TABLE}
+        WHERE BOARD_CARD_ID IS NOT NULL
+        """,
+        [],
+    )
+    return {
+        int(row["BOARD_CARD_ID"])
+        for row in rows
+        if row.get("BOARD_CARD_ID") is not None
+    }
+
+
 def create_idea(
     title: str,
     category: str,

@@ -52,8 +52,19 @@ idea_incubator/
 - `GET /dsh_lab/idea_incubator/ideas/<id>`
 - `PATCH /dsh_lab/idea_incubator/ideas/<id>`
 - `DELETE /dsh_lab/idea_incubator/ideas/<id>`
+- `POST /dsh_lab/idea_incubator/ideas/import_board`
+
+The import endpoint reads Harness Board cards with `kind=idea` and the `daily-idea` tag
+without modifying any board card. It maps `idea-framework` / `idea-collaboration` /
+`idea-feature` tags to categories and deduplicates by `board_card_id`. New ideas default to
+`status=proposed`, leave `target_feature` empty, and store a card-body summary in `notes`.
+The board API base is configured with `HARNESS_BOARD_API_BASE` (default
+`http://127.0.0.1:5000`).
 
 ## Change History
+
+### 2026-12-20
+- Added the read-only Harness Board daily-idea import endpoint, `board_card_id` deduplication, and category tag mapping
 
 ### 2026-12-19
 - Added the Idea Incubator module, global SQLite storage, CRUD API, and input validation
