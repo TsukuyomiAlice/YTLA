@@ -3,7 +3,7 @@ import os
 
 from ytla_plan.core.classic.frame._type.func import utilConfigs
 from ytla_plan.features.investment.modules.fund_info.dao import daoFundHistory, daoFundInfo
-from ..dao import daoTransactionHistory
+from ...transaction_management.dao import daoTransactionHistory
 
 def _slash():
     s = '/'

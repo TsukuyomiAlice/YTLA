@@ -1,6 +1,6 @@
 # encode = utf-8
 
-from ..dao import daoTransactionHistory
+from ...transaction_management.dao import daoTransactionHistory
 from ...fund_info.dao import daoCurrencyFundList
 from ...fund_info.script import scriptFundHistory
 from ..process import processTransactionMatchGroup

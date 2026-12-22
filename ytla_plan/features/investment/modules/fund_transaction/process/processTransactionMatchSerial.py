@@ -2,8 +2,8 @@
 
 from ...fund_info.dao import daoFundHistory, daoFundInfo, daoCurrencyFundList
 from ...fund_info.script import scriptFundInfo
+from ...transaction_management.dao import daoTransactionHistory
 from ..dao import (
-    daoTransactionHistory,
     daoAnalyzeTransactionBalance, daoAnalyzeTransactionOriginalSerial,
     daoAnalyzeTransactionMatchSerial, daoAnalyzeTransactionMatchSerialRemain,
     daoAnalyzeTransactionMatchQuantitative)

@@ -8,7 +8,7 @@ from ..api import requestFundSearch, requestFundSearchModify
 def get_name(code):
     res = daoFundInfo.fund_info_select(code)
     if res:
-        name = res[0]
+        name = res[0]['NAME']
     else:
         res = requestFundSearch.request(code)
         name = requestFundSearchModify.modify(res)
@@ -34,7 +34,7 @@ def update_name(code):
 def get_ratio(code):
     res = daoFundInfo.fund_info_select(code)
     if res:
-        ratio = res[0][3]
+        ratio = res[0]['RATIO']
     else:
         name = get_name(code)
         if name != "error":
@@ -48,7 +48,7 @@ def get_ratio(code):
 def get_share_accuracy(code):
     res = daoFundInfo.fund_info_select(code)
     if res:
-        accuracy = res[0][4]
+        accuracy = res[0]['SHARE_ACCURACY']
     else:
         name = get_name(code)
         if name != "error":

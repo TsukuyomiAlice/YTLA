@@ -2,8 +2,8 @@
   <div class="sub-container">
     <return-to-plan-dashboard-button />
     <div v-if="selectedGroup" class="group-display">
-      <GroupAnalysisCard 
-        :group="selectedGroup" 
+      <GroupAnalysisCard
+        :group="selectedGroup"
         :index="transactionStore.expandedIndex || 0"
         :force-expand="true"
       />
