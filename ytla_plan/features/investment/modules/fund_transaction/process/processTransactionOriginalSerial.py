@@ -1,6 +1,7 @@
 # coding=utf-8
 
-from ..dao import daoTransactionHistory, daoAnalyzeTransactionOriginalSerial
+from ...transaction_management.dao import daoTransactionHistory
+from ..dao import daoAnalyzeTransactionOriginalSerial
 from ...fund_info.script import scriptFundInfo
 
 

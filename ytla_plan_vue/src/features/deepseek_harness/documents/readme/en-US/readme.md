@@ -26,7 +26,7 @@ For customized YTLA project copies, please check the configuration and compatibi
 
 ## Concepts
 
-(Describe the feature you're going to make here)
+DeepSeek Harness frontend feature. Modules: `harness_guide` (docs & planner), `harness_board` (global Kanban), `harness_memory` (HANDOFF editor/history), and `deepseek_audit` (usage audit, full trace, token and estimated cost).
 
 ## Application Package Directory
 

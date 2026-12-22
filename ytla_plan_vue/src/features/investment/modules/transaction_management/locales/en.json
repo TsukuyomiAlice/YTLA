@@ -1,0 +1,4 @@
+{
+  "subtype_name": "Transaction_management",
+  "subtype_description": "Create, edit, confirm and delete fund transaction records."
+}

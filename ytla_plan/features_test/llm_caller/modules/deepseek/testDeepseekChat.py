@@ -125,8 +125,9 @@ class TestDeepseekChat(unittest.TestCase):
         invalid_dict_missing = [{"role": "user"}]
         self.assertFalse(validate_messages(invalid_dict_missing))
 
+    @patch('ytla_plan.features.llm_caller.modules.deepseek.api.apiDeepseekOpenai.record_direct_api_call')
     @patch('ytla_plan.features.llm_caller.modules.deepseek.api.apiDeepseekOpenai.client')
-    def test_chat_openai_mode(self, mock_client):
+    def test_chat_openai_mode(self, mock_client, mock_audit):
         """
         Test OpenAI SDK call mode with mocked client.
         """
@@ -142,8 +143,9 @@ class TestDeepseekChat(unittest.TestCase):
         self.assertEqual(result.content, "Test response from OpenAI mode")
         mock_client.chat.completions.create.assert_called_once()
 
+    @patch('ytla_plan.features.llm_caller.modules.deepseek.api.apiDeepseekHttp.record_direct_api_call')
     @patch('ytla_plan.features.llm_caller.modules.deepseek.api.apiDeepseekHttp.requests.post')
-    def test_chat_http_mode(self, mock_post):
+    def test_chat_http_mode(self, mock_post, mock_audit):
         """
         Test HTTP call mode with mocked requests.
         """

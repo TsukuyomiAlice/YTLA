@@ -73,8 +73,8 @@ def insert(code, name):
 
 
 def check_if_currency_fund(code):
-    sql = f"SELECT COUNT(*) FROM {table_name} WHERE CODE = '{code}'"
-    res = execute_cursor(sql)[0][0]
+    sql = f"SELECT COUNT(*) AS COUNT FROM {table_name} WHERE CODE = '{code}'"
+    res = execute_cursor(sql)[0]['COUNT']
     if res > 0:
         return True
     return False

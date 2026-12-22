@@ -3,7 +3,7 @@ import os
 
 from ytla_plan.core.classic.frame._type.func import utilConfigs
 from ytla_plan.features.investment.modules.fund_info.dao import daoFundHistory, daoFundInfo
-from ..dao import daoTransactionHistory
+from ...transaction_management.dao import daoTransactionHistory
 
 def _slash():
     s = '/'
@@ -134,7 +134,7 @@ class InstanceForBrief:
         }
 
 
-def analyze_transaction_match_group(plan_id, module_id, code):
+def analyze_transaction_match_group(plan_id, module_id, code, ensure_table=True):
     fund_info = daoFundInfo.Instance(code)
     fund_info.get_instance_by_pk()
     fund_name = fund_info.fund_name
@@ -156,7 +156,15 @@ def analyze_transaction_match_group(plan_id, module_id, code):
         share_change_ratio = share_change_ratio_list[share_change_ratio_node]['SHARE_CHANGE_RATIO']
 
     # transaction_history_list
-    transaction_history_list = daoTransactionHistory.instance_list_by_code(plan_id, module_id, code)
+    transaction_history_list = daoTransactionHistory.instance_list_by_code(
+        plan_id, module_id, code, ensure_table=ensure_table
+    )
+    if len(transaction_history_list) == 0:
+        # 空交易列表保护：返回空分析结果，不改动匹配算法
+        latest_price_rows = daoFundHistory.fund_history_select_latest_price(code)
+        if len(latest_price_rows) > 0:
+            brief.latest_price = round((latest_price_rows[0]['CURRENT_PRICE'] * ratio), 4)
+        return brief, match_list, profit_list
     brief.last_transaction_date = transaction_history_list[-1].transaction_date
 
     transaction_history_node = 0
@@ -752,7 +760,8 @@ def analyze_transaction_match_group(plan_id, module_id, code):
         if transaction_history_node < len(transaction_history_list):
             current_transaction_date = transaction_history_list[transaction_history_node].transaction_date
 
-    latest_price = round((daoFundHistory.fund_history_select_latest_price(code)[0]['CURRENT_PRICE'] * ratio), 4)
+    latest_price_rows = daoFundHistory.fund_history_select_latest_price(code)
+    latest_price = round((latest_price_rows[0]['CURRENT_PRICE'] * ratio), 4) if len(latest_price_rows) > 0 else 0
     brief.latest_price = latest_price
     for transaction_list in match_list:
         if ((transaction_list[-1].analyze_transaction_type == 'BUY' and
@@ -888,6 +897,8 @@ def analyze_continuous_history(code):
     buy_side = [[] for _ in range(11)]
     sell_side = [[] for _ in range(11)]
     latest_lists = [[] for _ in range(7)]
+    if len(fund_history_list) == 0:
+        return (buy_side, sell_side, 0, [0 for _ in range(11)], [0 for _ in range(11)], [])
     counter = 0
     ratio = 1
     flg = True

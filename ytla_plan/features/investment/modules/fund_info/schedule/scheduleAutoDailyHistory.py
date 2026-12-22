@@ -2,7 +2,7 @@
 
 # from ..func import scheduleAndScript
 from ytla_plan.features.investment.modules.fund_info.script import scriptFundHistory
-from ytla_plan.features.investment.modules.fund_transaction.dao import daoTransactionHistory
+from ytla_plan.features.investment.modules.transaction_management.dao import daoTransactionHistory
 
 """
 @scheduleAndScript.plan('workday', '21:45:00')

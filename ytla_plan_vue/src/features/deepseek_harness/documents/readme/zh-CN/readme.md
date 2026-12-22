@@ -22,7 +22,8 @@ DeepSeek Harness 前端 feature。包含：
 
 - `harness_guide`：文档阅读和脚手架规划；
 - `harness_board`：全局 Kanban、协作台和 Agent 协议；
-- `harness_memory`：`HANDOFF.md` 阅读、编辑和历史快照。
+- `harness_memory`：`HANDOFF.md` 阅读、编辑和历史快照；
+- `deepseek_audit`：DeepSeek 使用审计、完整轨迹、token 与费用估算。
 
 ## 应用包目录
 
@@ -32,6 +33,7 @@ src/features/deepseek_harness/
 ├─ modules/harness_guide/
 ├─ modules/harness_board/
 ├─ modules/harness_memory/
+├─ modules/deepseek_audit/
 └─ documents/
 ```
 

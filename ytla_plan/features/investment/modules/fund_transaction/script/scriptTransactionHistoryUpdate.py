@@ -1,6 +1,6 @@
 # encode = utf-8
 
-from ..dao import daoTransactionHistory
+from ...transaction_management.dao import daoTransactionHistory
 
 
 def execute(plan_id, module_id):
