@@ -2,6 +2,7 @@
 """DAO for the single global Harness Board SQLite database."""
 
 from core.classic.frame.database.func import sqliteConnector
+from core.classic.frame._type.func import utilConfigs
 from ..const import constHarnessBoard as const
 
 DB_NAME = "deepseek_harness_board"
@@ -17,6 +18,10 @@ def ensure_schema() -> None:
     """Create the board tables lazily and make metadata initialization idempotent."""
     global _schema_ready
     if _schema_ready:
+        return
+    if utilConfigs.is_readonly_mode():
+        # Read-only connections must not attempt schema creation, upgrades, or
+        # metadata inserts. Queries still fail clearly if tables are missing.
         return
 
     sqliteConnector.execute_cursor(

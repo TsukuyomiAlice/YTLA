@@ -20,3 +20,15 @@ DEFAULT_STATUS = "proposed"
 MAX_TITLE_CHARS = 120
 MAX_TARGET_FEATURE_CHARS = 120
 MAX_NOTES_CHARS = 20000
+
+# Harness Board read-only import configuration.
+BOARD_API_ENV = "HARNESS_BOARD_API_BASE"
+BOARD_API_DEFAULT_BASE = "http://127.0.0.1:5000"
+BOARD_API_TIMEOUT_SECONDS = 10
+BOARD_DAILY_IDEA_TAG = "daily-idea"
+BOARD_CATEGORY_TAGS = (
+    ("idea-framework", "framework"),
+    ("idea-collaboration", "collaboration"),
+    ("idea-feature", "feature"),
+)
+MAX_IMPORT_NOTES_CHARS = 1000

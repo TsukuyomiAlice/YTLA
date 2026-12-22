@@ -2,8 +2,9 @@
 
 import os
 import sqlite3
+from pathlib import Path
 
-from core.classic.frame._type.func import loggerConfig
+from core.classic.frame._type.func import loggerConfig, utilConfigs
 
 
 def _slash():
@@ -95,29 +96,48 @@ def database_root_plan_module(plan_id: int, module_id: int, db_filename: str) ->
     return f'{db_folder_path}{s}plan_{plan_id}{s}module_{module_id}{s}{db_filename}.db'
 
 
-def sqlite_cursor(database_path, sql, params):
+def _readonly_database_uri(database_path):
+    """Build a SQLite file URI that opens an existing file with mode=ro."""
+    return f"{Path(os.path.abspath(database_path)).as_uri()}?mode=ro"
+
+
+def sqlite_cursor(database_path, sql, params, readonly=None):
     """
     Secure method for executing parameterized SQL queries
 
     Features:
     - Establishes database connection and creates cursor
     - Automatic transaction commit/rollback handling
-    - Auto-creates parent directories and database file if not exists
+    - Auto-creates parent directories and database file if not exists (normal mode)
+    - Optional read-only mode (explicit readonly=True or YTLA_READONLY=1):
+      never creates directories/files, opens the existing database with URI
+      mode=ro, and lets write statements fail explicitly
     - Ensures resource cleanup (connection/cursor closure)
     - Error logging and exception handling
 
     :param database_path: str - Absolute path to database file
     :param sql: str - SQL statement with ? placeholders
     :param params: Tuple/List - Parameter values for SQL injection prevention
+    :param readonly: bool | None - Override readonly mode; None follows env
     :return: List[Dict] - Query results as list of dictionaries (empty list for non-SELECT)
     :raises sqlite3.Error: Propagates exceptions after logging
     """
-    db_dir = os.path.dirname(database_path)
-    if db_dir and not os.path.exists(db_dir):
-        os.makedirs(db_dir, exist_ok=True)
-    conn = sqlite3.connect(database_path)
+    use_readonly = (utilConfigs.is_readonly_mode()
+                    if readonly is None else bool(readonly))
+    conn = None
     res = []
     try:
+        if use_readonly:
+            if not os.path.isfile(database_path):
+                raise sqlite3.OperationalError(
+                    f"Read-only mode cannot open database (file does not exist): {database_path}"
+                )
+            conn = sqlite3.connect(_readonly_database_uri(database_path), uri=True)
+        else:
+            db_dir = os.path.dirname(database_path)
+            if db_dir and not os.path.exists(db_dir):
+                os.makedirs(db_dir, exist_ok=True)
+            conn = sqlite3.connect(database_path)
         with conn:
             cursor = conn.cursor()
             cursor.execute(sql, params)
@@ -132,9 +152,14 @@ def sqlite_cursor(database_path, sql, params):
 
     except sqlite3.Error as e:
         loggerConfig.db_error_logger.error(f"\nSQL Failed: {sql}\nParams: {params}\nDetails: {str(e)}\n")
+        if use_readonly and 'readonly' in str(e).lower():
+            raise sqlite3.OperationalError(
+                f"Read-only mode: write statements are not allowed ({e})"
+            ) from e
         raise
     finally:
-        conn.close()
+        if conn is not None:
+            conn.close()
 
     return res
 

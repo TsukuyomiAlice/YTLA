@@ -14,7 +14,7 @@ version 1.0
 
 Backend Language and Framework: Python-Flask  
 Applicable YTLA core version: **classic**  
-File Update Date: 2026-12-19
+File Update Date: 2026-12-22
 
 ## Concepts
 
@@ -31,6 +31,7 @@ must stay inside this feature.
 
 - `lab_notes`: DSH's global lab notebook for hypotheses, attempts, observations, and next steps.
 - `idea_incubator` (Idea Incubator): tracks daily ideas by category, status, linked board card, and final destination.
+- `watcher_monitor` (Watcher Monitor): read-only view of the watcher state file, today's daily idea quota, event cursor, inflight recovery hints, and log tail.
 
 ## Application Package Directory
 
@@ -39,12 +40,16 @@ dsh_lab/
 ├─ modules/
 │  ├─ _type/           feature-level shared skeleton and docs
 │  ├─ lab_notes/       Lab Notes module
-│  └─ idea_incubator/  Idea Incubator module
+│  ├─ idea_incubator/  Idea Incubator module
+│  └─ watcher_monitor/ read-only Watcher Monitor module
 ├─ docs/               documentation
 └─ readme.md
 ```
 
 ## Change History
+
+### 2026-12-22
+- Added the third experimental module `watcher_monitor` (Watcher Monitor) for read-only views of watcher state, daily idea quota, inflight status, and log tail
 
 ### 2026-12-19
 - Created the `dsh_lab` feature (display name `DSH_lab`) via scaffold

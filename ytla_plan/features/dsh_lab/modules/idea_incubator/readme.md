@@ -51,8 +51,18 @@ idea_incubator/
 - `GET /dsh_lab/idea_incubator/ideas/<id>`
 - `PATCH /dsh_lab/idea_incubator/ideas/<id>`
 - `DELETE /dsh_lab/idea_incubator/ideas/<id>`
+- `POST /dsh_lab/idea_incubator/ideas/import_board`
+
+导入端点只读读取 Harness Board 中 `kind=idea` 且带 `daily-idea` 标签的卡片，
+按 `idea-framework` / `idea-collaboration` / `idea-feature` 标签映射类别，
+以 `board_card_id` 判重。新点子默认 `status=proposed`、`target_feature` 留空、
+`notes` 写入卡片正文摘要；不会修改任何看板卡片。看板 API 地址由环境变量
+`HARNESS_BOARD_API_BASE` 配置，默认 `http://127.0.0.1:5000`。
 
 ## 变更记录
+
+### 2026-12-20
+- 新增从 Harness Board 一键导入每日想法的只读端点、按看板卡片 ID 判重与类别标签映射
 
 ### 2026-12-19
 - 新增点子孵化器模块、全局 SQLite 存储、CRUD API 与输入校验

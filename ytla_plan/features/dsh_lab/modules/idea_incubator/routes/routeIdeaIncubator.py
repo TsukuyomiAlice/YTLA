@@ -21,6 +21,8 @@ def _handle_exception(exc):
         return jsonify({'success': False, 'message': str(exc)}), 404
     if isinstance(exc, ideas.IdeaIncubatorValidationError):
         return jsonify({'success': False, 'message': str(exc)}), 400
+    if isinstance(exc, ideas.IdeaIncubatorBoardError):
+        return jsonify({'success': False, 'message': str(exc)}), 502
     return jsonify({'success': False, 'message': str(exc)}), 500
 
 
@@ -43,6 +45,18 @@ def list_ideas():
 def create_idea():
     try:
         return jsonify({'success': True, 'data': ideas.create_idea(_json_payload())}), 200
+    except Exception as exc:
+        return _handle_exception(exc)
+
+
+@dsh_lab_idea_incubator_bp.route(f'{API_PREFIX}/ideas/import_board', methods=['POST'])
+@router_log
+def import_board_ideas():
+    try:
+        payload = request.get_json(silent=True)
+        if payload is None:
+            payload = {}
+        return jsonify({'success': True, 'data': ideas.import_board_ideas(payload)}), 200
     except Exception as exc:
         return _handle_exception(exc)
 

@@ -90,11 +90,59 @@
           <i class="fa-solid fa-rotate" :class="{ 'fa-spin': store.loading }" aria-hidden="true"></i>
         </button>
 
+        <button
+          type="button"
+          class="inc-button"
+          :disabled="store.importing || store.loading"
+          :title="$t('dsh_lab.modules.idea_incubator.main.import_board')"
+          @click="store.importFromBoard()"
+        >
+          <i
+            class="fa-solid fa-download"
+            :class="{ 'fa-spin': store.importing }"
+            aria-hidden="true"
+          ></i>
+          {{ store.importing
+            ? $t('dsh_lab.modules.idea_incubator.main.importing')
+            : $t('dsh_lab.modules.idea_incubator.main.import_board') }}
+        </button>
+
         <button type="button" class="inc-button inc-button--primary" @click="store.startNew()">
           <i class="fa-solid fa-plus" aria-hidden="true"></i>
           {{ $t('dsh_lab.modules.idea_incubator.main.new_idea') }}
         </button>
       </div>
+    </section>
+
+    <section v-if="store.importError" class="inc-notice inc-notice--error" role="alert">
+      <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+      <span>{{ $t('dsh_lab.modules.idea_incubator.main.import_error', { message: store.importError }) }}</span>
+      <button
+        type="button"
+        class="inc-notice__close"
+        :title="$t('dsh_lab.modules.idea_incubator.main.dismiss')"
+        :aria-label="$t('dsh_lab.modules.idea_incubator.main.dismiss')"
+        @click="store.clearImportNotice()"
+      >
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+    </section>
+
+    <section v-else-if="store.importResult" class="inc-notice inc-notice--success" role="status">
+      <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+      <span>{{ $t('dsh_lab.modules.idea_incubator.main.import_success', {
+        imported: store.importResult.imported_count,
+        skipped: store.importResult.skipped_count,
+      }) }}</span>
+      <button
+        type="button"
+        class="inc-notice__close"
+        :title="$t('dsh_lab.modules.idea_incubator.main.dismiss')"
+        :aria-label="$t('dsh_lab.modules.idea_incubator.main.dismiss')"
+        @click="store.clearImportNotice()"
+      >
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
     </section>
 
     <section v-if="store.loading && !store.items.length" class="inc-state">
@@ -445,6 +493,54 @@ onMounted(() => {
     border-color: var(--inc-accent-deep);
     background: linear-gradient(135deg, var(--inc-accent-deep) 0%, #7a7fe0 100%);
     box-shadow: 0 0.15rem 0.45rem rgb(91 95 199 / 20%);
+  }
+}
+
+.inc-notice {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.75rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--inc-line);
+  border-radius: 0.55rem;
+  font-size: 0.66rem;
+  line-height: 1.5;
+
+  span {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  &--success {
+    color: #1f7a56;
+    border-color: color-mix(in srgb, #1f7a56 32%, var(--inc-line));
+    background: color-mix(in srgb, #1f7a56 8%, var(--color-background));
+  }
+
+  &--error {
+    color: #b65b5b;
+    border-color: color-mix(in srgb, #b65b5b 35%, var(--inc-line));
+    background: color-mix(in srgb, #b65b5b 8%, var(--color-background));
+  }
+
+  &__close {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 1.35rem;
+    height: 1.35rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0.35rem;
+    color: inherit;
+    background: transparent;
+    cursor: pointer;
+
+    &:hover {
+      background: color-mix(in srgb, currentColor 12%, transparent);
+    }
   }
 }
 

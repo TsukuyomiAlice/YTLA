@@ -1,8 +1,8 @@
 # DeepSeek Harness Handoff
 
-Last updated: 2026-12-19 (Asia/Shanghai)
+Last updated: 2026-12-22 (Asia/Shanghai)
 Maintainer: DeepSeek Harness
-Branch: `feature/deepseek_harness` (synced with origin; HEAD `28faf3d` idea_incubator; this HANDOFF update is uncommitted in the working tree)
+Branch: `feature/deepseek_harness` (HEAD `5abb225`; Board #9/#10/#11 are committed, Board #13 `watcher_monitor` and Board #12 core read-only runtime changes are uncommitted in the working tree)
 Remote: `origin/feature/deepseek_harness`
 
 This is the first read for a new DSH session. It is a compressed handoff, not a chat log. Details live in Git, Harness Board, and Harness Guide.
@@ -33,7 +33,8 @@ A separate feature `dsh_lab` (display name **DSH_lab**) exists as DeepSeek Harne
 - Backend: `ytla_plan/features/dsh_lab/`; frontend: `ytla_plan_vue/src/features/dsh_lab/`.
 - Internal type name is `dsh_lab`; UI display name is `DSH_lab`.
 - First module: `lab_notes` (实验笔记), DSH's global lab notebook.
-- Second module: `idea_incubator` (点子孵化器), global tracker for daily ideas: category, status, linked board card, target feature, notes, timestamps. Committed by the human in `28faf3d` and added to Plan DSH Lab (`plan_id=3`).
+- Second module: `idea_incubator` (点子孵化器), global tracker for daily ideas: category, status, linked board card, target feature, notes, timestamps. Committed by the human in `28faf3d` and added to Plan DSH Lab (`plan_id=3`). Now also supports read-only one-click import from Harness Board daily-idea cards (`POST /dsh_lab/idea_incubator/ideas/import_board`), deduped by `board_card_id`, with a "从看板导入" main-view button (Board #9, committed in `5abb225`).
+- Third module: `watcher_monitor` (Watcher 观测器), read-only observer of watcher state/log under `{DATA_SOURCE_PATH}/deepseek_harness/harness_board/`. Backend `GET /dsh_lab/watcher_monitor/status` (optional `log_lines`, default 50, max 200) returns state fields, today's Asia/Shanghai daily idea quota (display-only max 3), inflight summary, processed-event summary, and bounded/redacted log tail; missing state file returns 200 `exists=false`. Frontend Main shows status/cursor/quota/inflight/processed/log tail (collapsible, 50/100/200 lines) with refresh. Added to Plan DSH Lab (`plan_id=3`, `module_id=10`). Board #13, uncommitted.
 - Historically required a `valid_subtypes` exception; after Board #7 (`valid_subtypes` removed) it is enabled via `utils/settings.ini` discovery instead.
 - Committed by the human in `10eb622` and `5e53bd5` (the second commit added the missing backend).
 
@@ -46,6 +47,13 @@ Board #7 (module subtype auto-discovery) was committed by the human in `215660b`
 - Feature module route Blueprints renamed to `{type}_{subtype}` (existing `language_*` names kept).
 - Frontend: module registry/flow registry/panelStore/moduleProcessStore/useModuleLoader/useLayoutMode/ModuleLayer/ModuleFlowNavigator use `(moduleType, moduleSubType)` composite keys; all 54 module `registries.ts` and the scaffold module registries template updated; flow navigator components pass both props.
 - Harness Guide docs/planner and `dsh_lab` readmes updated.
+
+Core read-only runtime support (Board #12, 2026-12-22, uncommitted):
+
+- `core/classic/frame/_type/func/utilConfigs.py`: `YTLA_READONLY` (truthy) enables read-only mode and disables file logging; `YTLA_LOG_TO_FILE=0` disables file logging independently. Helpers: `is_readonly_mode()`, `is_log_to_file_enabled()`. Defaults unchanged.
+- `core/classic/frame/_type/func/loggerConfig.py`: log directory/file handler `OSError`/`PermissionError` degrades to `NullHandler` (+ optional console) and writes one stderr warning per process; import never fails on unwritable logs.
+- `core/classic/frame/database/func/sqliteConnector.py`: `sqlite_cursor(path, sql, params, readonly=None)` opens existing DBs with SQLite URI `mode=ro` when read-only (env or explicit param), never creates missing dirs/files, and wraps write failures with a clear read-only `OperationalError`; normal mode behavior unchanged.
+- Harness Board: `daoHarnessBoard.ensure_schema()` skips schema writes in read-only mode; `scriptHarnessBoardAgent.py` auto-enables `YTLA_READONLY=1` for query subcommands (`brief/show/events/protocol/board`) and whenever `DSH_PERMISSION_MODE=read-only`; watcher `run_dsh` passes `YTLA_READONLY=1` for read-only phases. HTTP service stays normal writable mode.
 
 The Harness Board uses one global SQLite database:
 
@@ -60,8 +68,16 @@ The Watcher (`scriptHarnessBoardWatcher.py`) now also runs a **daily idea phase*
 - DSH runs read-only and returns JSON with 0-remaining ideas `{ideas:[{category, ready_to_implement, title, body, priority, tags}]}`; the watcher validates, caps, prepends category/status header, normalizes tags (`daily-idea`, `idea-<category>`, optional `ready-to-implement`), and creates cards via `POST /harness_board/agent/idea` (`kind=idea`, `author=deepseek_harness`, `review`, `waiting_on=human`).
 - Categories: `framework` (improve project/core; plan first, `ready_to_implement` forced false), `collaboration` (improve human/DSH collaboration; mark `可立刻实现` when confident), `feature` (new functionality; implement in `dsh_lab` first, same marker when confident). Human confirms by moving the idea card to `doing`.
 - Failure handling: state marked `failed`; retry allowed only after `HARNESS_IDEA_RETRY_SECONDS` (default 1800s) and only for remaining quota. `{"ideas":[]}` is valid.
+- Prompt context: before DSH runs, the watcher reads `GET /harness_board/board` (read-only) and injects recent `daily-idea` cards (title/category/status/date; capped 15, titles truncated to 80 chars) and `idea` cards still `waiting_on=human`; if the read fails it logs a warning and falls back to the base prompt without blocking the phase.
 - Config/options: `--idea-hour`, `--idea-timeout`, `--idea-retry-seconds`; env `HARNESS_IDEA_HOUR`, `HARNESS_IDEA_TIMEOUT`, `HARNESS_IDEA_RETRY_SECONDS`.
 - Docs updated: `agent_protocol.md` (section 6 daily ideas + section 10 watcher), `watcher_protocol.md` (new section 7, renumbered later sections, state/env/limits), harness_board module readmes.
+
+The Watcher also has event-level crash recovery (Board #11, 2026-12-20):
+
+- `watcher_state.json` adds backward-compatible `inflight_event` (event_id/event_ids/item_id/action/started_at/run_id/pid/fingerprint) and capped `processed_events` (last 100 event ids + fingerprints/outcomes). Old files default to `null` / `[]`.
+- Before calling DSH the watcher persists the inflight record; after handling the result/error it clears it and records the events as processed. Every watcher comment ends with `[harness-watcher event_ids=... fingerprint=... outcome=...]` for board-side dedupe and audit.
+- Leftover execute inflight on startup/next poll is never auto-replayed: the watcher logs stale/current-process classification + age, appends an interruption note, sets `review`/`waiting_on=human`, and marks those event ids interrupted; a new human move to `doing` is required. Reply inflight is safe to retry and deduped by event id/fingerprint/comment marker.
+- Replayed event batches skip already processed event ids, so completed items in a crashed batch are not rerun.
 
 ## Completed
 
@@ -81,6 +97,31 @@ The Watcher (`scriptHarnessBoardWatcher.py`) now also runs a **daily idea phase*
   - Backend `/dsh_lab/idea_incubator`: `health`, list/create `ideas`, get/patch/delete `ideas/<id>`; global SQLite `{DATA_SOURCE_PATH}/dsh_lab/idea_incubator/idea_incubator.db`, table `DSH_LAB_IDEA_INCUBATOR`; categories `framework/collaboration/feature`, statuses `proposed/incubating/promoted/archived`; unified 400/404 responses; enabled via `utils/settings.ini` (no core change, `valid_subtypes` stays removed).
   - Frontend Main (stats, status/category filters, search, refresh, idea cards) and Sub (home, create/edit, detail, status transitions, delete confirm), plus avatar, zh/en locales, registries, flow manager, services/store, and readmes.
   - Verified with temp data path: CRUD, defaults, validation 400s, 404s, global DB path, `db_files` config loading, and adding the module to a temporary Plan; `vue-tsc --noEmit -p tsconfig.app.json --incremental false` shows only pre-existing `eight_characters` errors (none in `dsh_lab`). `lab_notes` untouched.
+- Implemented Board #10 daily-idea prompt context injection (2026-12-20, committed in `5abb225`):
+  - `scriptHarnessBoardWatcher.py`: added `BoardApi.board()` (`GET /harness_board/board`) and read-only context collection for recent `daily-idea` cards (title/category/status/date, limits 15, title truncation 80) and `idea` cards still `waiting_on=human` (limit 15). `build_idea_prompt` accepts an optional context and adds both summary sections; `maybe_handle_daily_ideas` fetches it before `run_dsh` and degrades to the base prompt on API/read failure. Quota, card creation, tags, and JSON output parsing unchanged.
+  - Updated `watcher_protocol.md` section 7; added `features_test/deepseek_harness/modules/harness_board/script/test_watcher_idea_context.py` (5 unittest cases: prompt summaries/truncation/filtering, limits, API failure degradation without blocking, fetch failure None, quota/response parsing unchanged). All 5 passed via project venv.
+- Implemented Board #9 Harness Board daily-idea import for `idea_incubator` (2026-12-20, committed in `5abb225`):
+  - Backend `POST /dsh_lab/idea_incubator/ideas/import_board` reads `GET {base}/harness_board/board` read-only, filters `kind=idea` + `daily-idea` tag, maps `idea-framework/collaboration/feature` tags to categories (default `feature`), dedupes by `board_card_id`, creates `proposed` ideas with board ID, empty `target_feature`, and truncated body summary notes; returns imported/skipped/scanned counts. Base URL configurable via `HARNESS_BOARD_API_BASE` (default `http://127.0.0.1:5000`); board/network/format failures raise `IdeaIncubatorBoardError` -> HTTP 502 with clear message. Never modifies the board.
+  - Frontend main view adds "从看板导入" button, shows imported/skipped notice or error, and refreshes list/stats.
+  - Added backend tests `ytla_plan/features_test/dsh_lab/modules/idea_incubator/process/test_idea_incubator_import.py` (6 tests: filtering/category mapping/defaults, re-import dedupe, manually linked card skip, env base URL, fetch failure, route 502).
+  - Readmes updated (backend root/zh/en, frontend root/zh/en).
+- Implemented Board #11 Watcher event idempotency and crash recovery (2026-12-20, committed in `5abb225`):
+  - `scriptHarnessBoardWatcher.py`: added `inflight_event` / `processed_events` state schema with load defaults, inflight write/clear around DSH, per-event processed skip, comment markers with event ids/fingerprint/outcome, reply dedupe, and `recover_inflight` (execute interruptions posted as review/waiting_on=human; reply retried only when comment missing).
+  - Updated `watcher_protocol.md` sections 5, 6, 9, 11 for recovery semantics/state schema/limits.
+  - Added `features_test/deepseek_harness/modules/harness_board/script/test_watcher_event_recovery.py` (12 tests: backward-compatible defaults, inflight-before-DSH + completion, interrupted execute recovery + re-approval, current-process/aged logging, existing-marker skip, reply retry/marker dedupe, batch replay skip, DSH failure state, dry-run, marker truncation). All 12 new + 5 existing watcher tests passed via project venv.
+  - All Board #9/#10/#11 work was committed by the human in `5abb225`.
+- Implemented Board #13 `watcher_monitor` read-only Watcher status observer (2026-12-22, uncommitted):
+  - Backend `ytla_plan/features/dsh_lab/modules/watcher_monitor/`: const/process/routes/utils; `GET /dsh_lab/watcher_monitor/health` and `GET /dsh_lab/watcher_monitor/status?log_lines=N`. Reads only `watcher_state.json` and `watcher.log` under `DATA_SOURCE_PATH/deepseek_harness/harness_board/`; never reads board SQLite, writes no files, never starts/stops/locks the watcher. Missing state returns 200 with `exists=false`; invalid state returns `parse_error` with defaults. Computes Asia/Shanghai daily idea `today_status`/`today_count`/`remaining_quota` (max 3, display-only); summarizes inflight (without raw `events`) and processed events count/latest time; bounded log tail (last 256 KiB, default 50 lines, max 200, each line max 500 chars with ellipsis, redacts common secrets).
+  - Frontend `ytla_plan_vue/src/features/dsh_lab/modules/watcher_monitor/`: Main cards for state/cursor/daily quota/processed events, inflight recovery panel, collapsible log tail with 50/100/200 line selector, refresh button, Sub read-only boundary notes, avatar, zh/en locales, registries, flow manager, readmes; feature root readmes updated.
+  - Added to Plan DSH Lab (`plan_id=3`, `module_id=10`) via `/add_module`.
+  - Tests: `ytla_plan/features_test/dsh_lab/modules/watcher_monitor/process/test_watcher_monitor_status.py` (10 unittest cases) passed via project venv with temp data paths, covering missing state, old state defaults, invalid JSON, today's running/done/failed, cross-day quota, inflight/processed summaries, log line/char limits, bounded tail read, redaction, invalid `log_lines` 400s, and byte-for-byte unchanged files after route calls.
+- Implemented Board #12 core read-only runtime degradation (2026-12-22, uncommitted):
+  - `utilConfigs.py`: added `YTLA_READONLY` / `YTLA_LOG_TO_FILE` parsing helpers.
+  - `loggerConfig.py`: file handler creation wrapped in `OSError` fallback with one stderr warning; env flags skip file handler; default writable logging unchanged.
+  - `sqliteConnector.py`: `sqlite_cursor(..., readonly=None)` read-only mode uses URI `mode=ro`, no auto-create, clear write failure wrapping; normal mode unchanged.
+  - `daoHarnessBoard.py`: read-only mode skips schema/seed writes so `brief`/queries work against an existing read-only DB.
+  - `scriptHarnessBoardAgent.py`: read command subcommands and `DSH_PERMISSION_MODE=read-only` auto-set `YTLA_READONLY=1`; `scriptHarnessBoardWatcher.py` `run_dsh` propagates `YTLA_READONLY=1` for read-only phases. `processDatabaseSqlite.py` needed no change.
+  - Added `ytla_plan/core_test/classic/frame/func/test_readonly_runtime.py` (10 tests) covering logger fallback/permission error/once warning/env skip/default logging, normal SQLite CRUD/create, read-only SELECT (env + param), read-only INSERT/UPDATE/DELETE/DDL failure, missing DB no-create, and env helper parsing. All 10 pass; existing 17 watcher tests still pass. Verified `scriptHarnessBoardAgent.py brief/show/events/protocol/board` work in the current read-only sandbox.
 
 ## Closed decisions
 
@@ -95,8 +136,12 @@ The Watcher (`scriptHarnessBoardWatcher.py`) now also runs a **daily idea phase*
 
 ## Open loops
 
-- **Restart the watcher** (`start_harness_watcher.bat`) so the updated code takes effect. The currently running process still has the old code. On its first poll after restart on 2026-12-19 (after 09:00), `last_idea_date` is unset, so it will run today's idea phase and create up to 3 idea cards.
-- Board #8 (`idea_incubator`): code committed in `28faf3d`; this session only updated `HANDOFF.md` (uncommitted) and awaits human review/close.
+- Board #13 (`watcher_monitor` read-only status observer): implemented 2026-12-22 in the working tree (backend + frontend + tests + readmes) and added to Plan DSH Lab (`module_id=10`); awaits human review and commit. **Restart the backend** to register the new `/dsh_lab/watcher_monitor/*` blueprint (the currently running backend returned 404 for it); the frontend dev server should pick up the new module files on reload/HMR.
+- Board #12 (core read-only runtime degradation): implemented 2026-12-22 in the working tree and verified in the read-only sandbox; awaits human review and commit. Restart the watcher to load the `run_dsh` env propagation change. Existing SQLite WAL/journal mode with `mode=ro` remains a compatibility risk to watch if board DB journal mode changes.
+- Board #8 (`idea_incubator`): code committed in `28faf3d` and merged via PR #21 (`1a1f1ac`, `b0fe51f`); awaits human review/close.
+- Board #9 (`idea_incubator` Board import): committed in `5abb225`; awaits human review/close.
+- Board #10 (watcher daily-idea context injection): committed in `5abb225`; awaits human review/close.
+- Board #11 (watcher event idempotency/crash recovery): committed in `5abb225`; awaits human review/close. Observed watcher state on 2026-12-22 already has daily idea fields and `inflight_event`/`processed_events`, so the running watcher appears updated.
 - Pending decision (Board #6 comment 21): whether replying/confirming in a card comment should also count as execution permission. Current implementation keeps the existing protocol: only a human move to `doing` grants execution.
 - `ytla_ai/deepseek/api_key.py` contains a local real API key and is intentionally unstaged; never commit it. If it was ever pushed, rotate the key.
 - Leftover `ytla_plan/features/dsh_lab/probe.txt` still exists; the sandbox cannot delete it; it is untracked/unstaged and safe to delete manually.
@@ -107,11 +152,12 @@ The Watcher (`scriptHarnessBoardWatcher.py`) now also runs a **daily idea phase*
 
 ## Next steps
 
-1. Human: restart `start_harness_watcher.bat`; verify today's daily idea cards and approve any that say `可立刻实现` by moving them to `doing`.
-2. Delete `ytla_plan/features/dsh_lab/probe.txt` manually when convenient.
-3. Continue designing DSH_lab Modules/Cards; keep code inside `ytla_plan/features/dsh_lab/` and `ytla_plan_vue/src/features/dsh_lab/`; new Module subtypes are auto-discovered through `utils/settings.ini` (scaffold generates it).
-4. If the user resumes Board #2, reread its comments before proposing code.
-5. Update this file at the end of every meaningful session.
+1. Human: review/commit Board #13 `watcher_monitor` and Board #12 core read-only runtime changes (uncommitted), restart the backend to load the new blueprint, restart the watcher to load Board #12 env propagation, then open Plan DSH Lab / module #10 to verify the live watcher status.
+2. Human: Board #9/#10/#11 are committed in `5abb225`; review/close the cards as appropriate. Watcher daily ideas and events can be approved as usual.
+3. Delete `ytla_plan/features/dsh_lab/probe.txt` manually when convenient.
+4. Continue designing DSH_lab Modules/Cards; keep code inside `ytla_plan/features/dsh_lab/` and `ytla_plan_vue/src/features/dsh_lab/`; new Module subtypes are auto-discovered through `utils/settings.ini` (scaffold generates it).
+5. If the user resumes Board #2, reread its comments before proposing code.
+6. Update this file at the end of every meaningful session.
 
 ## Key paths and commands
 
@@ -138,6 +184,12 @@ ytla_plan_vue/src/features/dsh_lab/modules/lab_notes/
 ytla_plan/features/dsh_lab/modules/idea_incubator/
 ytla_plan_vue/src/features/dsh_lab/modules/idea_incubator/
 {DATA_SOURCE_PATH}/dsh_lab/idea_incubator/idea_incubator.db
+ytla_plan/features/dsh_lab/modules/watcher_monitor/
+ytla_plan_vue/src/features/dsh_lab/modules/watcher_monitor/
+ytla_plan/features_test/dsh_lab/modules/watcher_monitor/process/test_watcher_monitor_status.py
+ytla_plan/core_test/classic/frame/func/test_readonly_runtime.py
+{DATA_SOURCE_PATH}/deepseek_harness/harness_board/watcher_state.json
+{DATA_SOURCE_PATH}/deepseek_harness/harness_board/watcher.log
 ```
 
 Board API:
@@ -170,6 +222,11 @@ ytla_plan/features/deepseek_harness/modules/harness_board/script/scriptHarnessBo
 - Watcher read-only and approval branches were verified earlier with temporary backend/fake DSH CLI; the live watcher delivered Board #6 execution runs.
 - Board #7 tests (2026-12-19): `core_test/classic/modules/test_subtype_discovery.py`, `test_module_router.py`, `core_test/classic/cards/sideCard/test_card_composite_key.py` (20 tests) and `features_test/scaffold/modules/general_classic/process/test_scaffold_settings.py` (3 tests) passed via project venv. Route scan registered 19 unique blueprints. Frontend type check shows only pre-existing `eight_characters` errors; full Vite build still not run in sandbox.
 - DSH_lab `idea_incubator` (2026-12-19): backend CRUD/defaults/validation/404 and global DB path tests passed with a temp data path; temporary Plan `module_router` add succeeded via `utils/settings.ini` discovery; frontend `vue-tsc --noEmit -p tsconfig.app.json --incremental false` reports only pre-existing `eight_characters` errors, none in `dsh_lab`. `lab_notes` not modified.
+- DSH_lab `idea_incubator` Board import (2026-12-20): 6 new backend unittest cases in `features_test/dsh_lab/modules/idea_incubator/process/test_idea_incubator_import.py` passed with temp data path (category mapping/filtering/defaults, dedupe on re-import, manual board-card link preserved, configured base URL, clear fetch error, route 502); frontend `vue-tsc --noEmit -p tsconfig.app.json --incremental false` still reports only pre-existing `eight_characters` errors, none in `dsh_lab`.
+- Watcher daily-idea context injection (2026-12-20): 5 new unittest cases in `features_test/deepseek_harness/modules/harness_board/script/test_watcher_idea_context.py` passed via project venv (`test_api_failure_degrades_and_does_not_block_daily_ideas`, `test_fetch_idea_context_returns_none_on_api_failure`, `test_prompt_includes_recent_and_pending_summaries`, `test_quota_and_response_parsing_unchanged`, `test_recent_daily_ideas_and_pending_are_limited`).
+- Watcher event recovery (2026-12-20): 12 new unittest cases in `features_test/deepseek_harness/modules/harness_board/script/test_watcher_event_recovery.py` passed via project venv together with the 5 existing idea-context tests (17 total); covered backward-compatible state defaults, inflight persistence before DSH, completed execution cleanup, stale/current-process leftover logging and execute recovery with human re-approval, existing-marker dedupe, reply retry/marker dedupe, batch replay skip, DSH failure state, dry-run, and marker truncation. Run with `PYTHONPATH=ytla_plan` and `python -B -m unittest ...` (pycache writes are denied in the sandbox).
+- DSH_lab `watcher_monitor` (2026-12-22): 10 unittest cases in `features_test/dsh_lab/modules/watcher_monitor/process/test_watcher_monitor_status.py` passed via project venv (`PYTHONPATH=ytla_plan`, `-B -m unittest`); covered missing state 200 `exists=false`, old state defaults, invalid JSON, running/done/failed daily idea status, cross-day quota reset, quota clamp at 0, inflight and processed summaries, log line/char limits, 256 KiB bounded tail read, secret redaction, route param 400s, and unchanged file bytes. `subtypeDiscovery` reports `('dsh_lab','watcher_monitor') availability=True`; blueprint imports as `dsh_lab_watcher_monitor`; locale JSON validates; `vue-tsc --noEmit -p tsconfig.app.json --incremental false` reports only pre-existing `divination/eight_characters` errors, none in `dsh_lab`. Live backend process was not restarted, so `/dsh_lab/watcher_monitor/status` returned 404 there; direct `processWatcherMonitor.get_status()` against real data succeeded.
+- Board #12 core read-only runtime (2026-12-22): 10 new unittest cases in `core_test/classic/frame/func/test_readonly_runtime.py` passed via project venv (`PYTHONPATH=ytla_plan`, `-B -m unittest`); covered unwritable log dir and `PermissionError` logger fallback with single stderr warning, env-disabled file logging, default writable file logging, normal SQLite create/CRUD, read-only SELECT via env and explicit param, read-only INSERT/UPDATE/DELETE/DDL clear failures, read-only missing DB no-create, and env helper parsing. Existing 17 watcher tests (`test_watcher_event_recovery.py` + `test_watcher_idea_context.py`) passed; `scriptHarnessBoardAgent.py brief/show/events/protocol/board` all succeeded in the read-only sandbox; direct logger import in the sandbox succeeded with one warning.
 
 ## Memory rules
 

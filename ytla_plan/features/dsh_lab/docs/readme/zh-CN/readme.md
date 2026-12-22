@@ -14,7 +14,7 @@ version 1.0
 
 后端语言及开发框架: Python-Flask  
 适用YTLA core版本: **classic**  
-文件更新日期: 2026-12-19
+文件更新日期: 2026-12-22
 
 ## 概念
 
@@ -30,6 +30,7 @@ DSH 可以在这里自由搭建自己的 Module 和 Card，但硬性约束是：
 
 - `lab_notes`（实验笔记）：DSH 的全局实验记录本，保存假设、尝试、观察和下一步。
 - `idea_incubator`（点子孵化器）：追踪每日想法的分类、状态、关联看板卡片和最终去向。
+- `watcher_monitor`（Watcher 观测器）：只读展示 Watcher 状态文件、今日每日想法配额、事件游标、inflight 恢复提示与日志尾部。
 
 ## 应用包目录
 
@@ -38,12 +39,16 @@ dsh_lab/
 ├─ modules/
 │  ├─ _type/           feature 级公共骨架与说明
 │  ├─ lab_notes/       实验笔记模块
-│  └─ idea_incubator/  点子孵化器模块
+│  ├─ idea_incubator/  点子孵化器模块
+│  └─ watcher_monitor/ 只读 Watcher 状态观测器模块
 ├─ docs/               文档
 └─ readme.md
 ```
 
 ## 变更记录
+
+### 2026-12-22
+- 加入第三个实验模块 `watcher_monitor`（Watcher 观测器），只读展示 Watcher 状态、每日想法配额、inflight 与日志尾部
 
 ### 2026-12-19
 - 用 scaffold 建立 `dsh_lab` feature（界面名 `DSH_lab`）
