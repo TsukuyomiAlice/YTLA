@@ -33,7 +33,7 @@
         </thead>
         <tbody v-if="isExpanded">
           <template v-for="(tx, txIndex) in group" :key="txIndex">
-            <tr class="tx-row" :class="{ 'latest-tx': txIndex === group.length - 1 }">
+            <tr class="tx-row" :class="{ 'latest-tx': txIndex === group.length - 1, 'highlighted-tx': isHighlightedTransaction(tx) }">
               <td>{{ txIndex + 1 }}</td>
               <td>{{ tx.transaction_id }}</td>
               <td>{{ tx.transaction_date }}</td>
@@ -239,6 +239,16 @@ const toggleExpand = () => {
     transactionStore.toggleExpandedIndex(props.index)
   }
 }
+
+const isHighlightedTransaction = (tx: Transaction): boolean => {
+  if (transactionStore.highlightedTransactionId === null) return false
+  if (transactionStore.expandedIndex !== props.index) return false
+  if (String(tx.memo || '').trim().startsWith('SHARE CHANGE')) return false
+  if (Number(tx.transaction_id) !== Number(transactionStore.highlightedTransactionId)) return false
+  const targetDate = transactionStore.highlightedTransactionDate
+  if (!targetDate) return true
+  return String(tx.transaction_date || '').slice(0, 10) === targetDate.slice(0, 10)
+}
 </script>
 
 <style scoped lang="scss">
@@ -365,6 +375,12 @@ const toggleExpand = () => {
 
           &.latest-tx {
             background: #fff9e6;
+          }
+
+          &.highlighted-tx {
+            background: #fff3cd;
+            box-shadow: inset 4px 0 0 #ef6c00;
+            transition: background 0.2s ease;
           }
 
           td {

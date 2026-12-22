@@ -1,8 +1,14 @@
 import { defineStore } from 'pinia'
 import { FundInfoService } from '@/features/investment/modules/fund_info/services/fundInfoService.ts'
+import {
+  loadRecentFunds,
+  saveRecentFund,
+  type RecentFund
+} from '@/features/investment/utils/recentFunds.ts'
 
 const API_BASE = import.meta.env.VITE_API_BASE
 const fundInfoService = new FundInfoService(API_BASE)
+const RECENT_FUNDS_STORAGE_KEY = 'investment.fund_info.recent_funds'
 
 export const useFundInfoStore = defineStore('fundInfo', {
   state: () => ({
@@ -24,6 +30,7 @@ export const useFundInfoStore = defineStore('fundInfo', {
       share_change_ratio: number
       share_change_note: string
     }>,
+    recentFunds: loadRecentFunds(RECENT_FUNDS_STORAGE_KEY) as RecentFund[],
     isLoading: false,
     error: null as string | null,
   }),
@@ -32,47 +39,40 @@ export const useFundInfoStore = defineStore('fundInfo', {
       this.fundCode = code
     },
 
-    async fetchFundInfo(code: string) {
+    reloadRecentFunds() {
+      this.recentFunds = loadRecentFunds(RECENT_FUNDS_STORAGE_KEY)
+    },
+
+    async loadAllData(code: string) {
       this.clear()
       this.isLoading = true
       this.error = null
       try {
-        const response = await fundInfoService.getFundInfo(code)
-        if (response.success && response.data) {
-          this.fundInfo = response.data
-          this.fundCode = code
-        } else {
-          this.error = response.message || '获取基金信息失败'
+        const infoResponse = await fundInfoService.getFundInfo(code)
+        if (!(infoResponse.success && infoResponse.data)) {
+          this.error = infoResponse.message || '获取基金信息失败'
+          return
         }
+        this.fundInfo = infoResponse.data
+        this.fundCode = code
+
+        // 后端在基金缺失时会触发抓取；先等待信息抓取完成，再读取历史净值
+        const historyResponse = await fundInfoService.getFundHistory(code)
+        if (!(historyResponse.success && historyResponse.data)) {
+          this.error = historyResponse.message || '获取历史净值失败'
+          return
+        }
+        this.fundHistory = historyResponse.data
+        this.recentFunds = saveRecentFund(RECENT_FUNDS_STORAGE_KEY, {
+          code,
+          name: infoResponse.data.name || ''
+        })
       } catch (error) {
-        this._handleError(error, '获取基金信息失败')
+        this.error = error instanceof Error ? error.message : '获取基金信息失败'
+        console.error(this.error)
       } finally {
         this.isLoading = false
       }
-    },
-
-    async fetchFundHistory(code: string) {
-      this.isLoading = true
-      this.error = null
-      try {
-        const response = await fundInfoService.getFundHistory(code)
-        if (response.success && response.data) {
-          this.fundHistory = response.data
-        } else {
-          this.error = response.message || '获取历史净值失败'
-        }
-      } catch (error) {
-        this._handleError(error, '获取历史净值失败')
-      } finally {
-        this.isLoading = false
-      }
-    },
-
-    async loadAllData(code: string) {
-      await Promise.all([
-        this.fetchFundInfo(code),
-        this.fetchFundHistory(code)
-      ])
     },
 
     clear() {
@@ -81,10 +81,10 @@ export const useFundInfoStore = defineStore('fundInfo', {
       this.error = null
     },
 
-    _handleError(error: unknown, defaultMsg: string) {
-      this.error = error instanceof Error ? error.message : defaultMsg
-      console.error(this.error)
-      throw error
+    backToDefault() {
+      this.fundCode = ''
+      this.clear()
+      this.reloadRecentFunds()
     }
   }
 })

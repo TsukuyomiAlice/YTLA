@@ -1,5 +1,7 @@
 # coding=utf-8
 
+import os
+
 from core.classic.frame.database.func import sqliteConnector
 
 """
@@ -8,14 +10,41 @@ from core.classic.frame.database.func import sqliteConnector
 table_name = "TRANSACTION_HISTORY"
 
 
+def transaction_db_exists(plan_id: int, module_id: int):
+    """交易库文件是否存在（不会创建文件）。"""
+    path = sqliteConnector.database_root_plan_module(plan_id, module_id, 'transaction')
+    return os.path.isfile(path)
+
+
 class DBConnector:
     """Database connector for transaction history (plan+module scoped)."""
 
-    def __init__(self, plan_id: int, module_id: int):
+    def __init__(self, plan_id: int, module_id: int, ensure_table: bool = True):
         self.plan_id = plan_id
         self.module_id = module_id
         self.table_name = table_name
-        self.create_table()
+        self.ensure_table = ensure_table
+        if ensure_table:
+            self.create_table()
+
+    def db_exists(self):
+        return transaction_db_exists(self.plan_id, self.module_id)
+
+    def table_exists(self):
+        """检查数据库文件及交易表是否存在，不修改数据库。"""
+        if not self.db_exists():
+            return False
+        path = sqliteConnector.database_root_plan_module(self.plan_id, self.module_id, 'transaction')
+        try:
+            rows = sqliteConnector.sqlite_cursor(
+                path,
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+                [self.table_name],
+                readonly=True,
+            )
+            return len(rows) > 0
+        except Exception:
+            return False
 
     def execute_cursor(self, sql, params=None):
         """
@@ -32,6 +61,8 @@ class DBConnector:
         """
         if params is None:
             params = []
+        if not self.ensure_table and not self.table_exists():
+            return []
         res = sqliteConnector.execute_cursor_plan_module(self.plan_id, self.module_id, 'transaction', sql, params)
         return res
 
@@ -91,8 +122,10 @@ class Instance:
         self.price: float = 0
         self.transaction_fee: float = 0
 
-    def get_instance_by_pk(self, plan_id: int, module_id: int):
-        db_res = transaction_history_select_id(plan_id, module_id, self.transaction_id)
+    def get_instance_by_pk(self, plan_id: int, module_id: int, ensure_table: bool = True):
+        db_res = transaction_history_select_id(
+            plan_id, module_id, self.transaction_id, ensure_table=ensure_table
+        )
         if len(db_res) == 1:
             self.code = db_res[0]['CODE']
             self.fund_name = db_res[0]['FUND_NAME']
@@ -104,21 +137,21 @@ class Instance:
             self.transaction_fee = db_res[0]['TRANSACTION_FEE']
 
 
-def instance_list(plan_id: int, module_id: int, pk_list: list):
+def instance_list(plan_id: int, module_id: int, pk_list: list, ensure_table: bool = True):
     res = []
     for i in pk_list:
         p = Instance(i)
-        p.get_instance_by_pk(plan_id, module_id)
+        p.get_instance_by_pk(plan_id, module_id, ensure_table=ensure_table)
         res.append(p)
     return res
 
 
-def instance_list_by_code(plan_id: int, module_id: int, code: str):
-    pk_list = get_transaction_list(plan_id, module_id, code)
+def instance_list_by_code(plan_id: int, module_id: int, code: str, ensure_table: bool = True):
+    pk_list = get_transaction_list(plan_id, module_id, code, ensure_table=ensure_table)
     if len(pk_list) > 0:
         for i in range(len(pk_list)):
             pk_list[i] = pk_list[i]['TRANSACTION_ID']
-    return instance_list(plan_id, module_id, pk_list)
+    return instance_list(plan_id, module_id, pk_list, ensure_table=ensure_table)
 
 
 """
@@ -157,21 +190,21 @@ def transaction_history_new_insert(plan_id: int, module_id: int, code, transacti
     return res
 
 
-def transaction_history_select_id(plan_id: int, module_id: int, transaction_id):
+def transaction_history_select_id(plan_id: int, module_id: int, transaction_id, ensure_table: bool = True):
     """
     抽取交易(指定交易编号)
     :param transaction_id:
     :return:
     """
-    con = DBConnector(plan_id, module_id)
+    con = DBConnector(plan_id, module_id, ensure_table=ensure_table)
     sql = f"SELECT TRANSACTION_ID, CODE, FUND_NAME, TRANSACTION_DATE, TRANSACTION_TYPE, TOTAL_PRICE, " \
           f"SHARE, UNIT_PRICE, TRANSACTION_FEE FROM {con.table_name} WHERE TRANSACTION_ID = ?"
     res = con.execute_cursor(sql, [transaction_id])
     return res
 
 
-def get_transaction_list(plan_id: int, module_id: int, code):
-    con = DBConnector(plan_id, module_id)
+def get_transaction_list(plan_id: int, module_id: int, code, ensure_table: bool = True):
+    con = DBConnector(plan_id, module_id, ensure_table=ensure_table)
     sql = (f"SELECT TRANSACTION_ID FROM {con.table_name} WHERE CODE = ? "
            f"ORDER BY TRANSACTION_DATE ASC, TRANSACTION_TYPE DESC")
     res = con.execute_cursor(sql, [code])
@@ -205,13 +238,14 @@ def transaction_history_new_full_insert(
     return res
 
 
-def transaction_history_select(plan_id: int, module_id: int, code):
+def transaction_history_select(plan_id: int, module_id: int, code, ensure_table: bool = True):
     """
     抽取交易(按交易日期、交易编号降序)
     :param code:
+    :param ensure_table: 为 False 时只读查询，不创建数据库或交易表
     :return:
     """
-    con = DBConnector(plan_id, module_id)
+    con = DBConnector(plan_id, module_id, ensure_table=ensure_table)
     sql = f"SELECT * FROM {con.table_name} WHERE CODE = ? " \
           f"ORDER BY TRANSACTION_DATE DESC, TRANSACTION_ID DESC"
     res = con.execute_cursor(sql, [code])
@@ -232,18 +266,28 @@ def transaction_history_select_pending(plan_id: int, module_id: int):
     return res
 
 
-def transaction_fund_summary_list(plan_id: int, module_id: int):
+def transaction_fund_summary_list(plan_id: int, module_id: int, ensure_table: bool = True):
     """
     按基金代码汇总交易库中出现过的基金，按最近交易日期降序
     :return:
     """
-    con = DBConnector(plan_id, module_id)
+    con = DBConnector(plan_id, module_id, ensure_table=ensure_table)
     sql = f"SELECT CODE, MAX(COALESCE(FUND_NAME, '')) AS FUND_NAME, " \
           f"MAX(TRANSACTION_DATE) AS LATEST_TRANSACTION_DATE " \
           f"FROM {con.table_name} GROUP BY CODE " \
           f"ORDER BY LATEST_TRANSACTION_DATE DESC, CODE ASC"
     res = con.execute_cursor(sql)
     return res
+
+
+def transaction_history_count(plan_id: int, module_id: int, ensure_table: bool = True):
+    """统计交易记录数量（可只读，不创建数据库或表）。"""
+    con = DBConnector(plan_id, module_id, ensure_table=ensure_table)
+    sql = f"SELECT COUNT(*) AS COUNT FROM {con.table_name}"
+    res = con.execute_cursor(sql)
+    if len(res) == 0:
+        return 0
+    return res[0]['COUNT']
 
 
 def transaction_history_select_asc(plan_id: int, module_id: int, code):
