@@ -14,7 +14,7 @@ version 1.0
 
 Frontend Language and Framework: Vue3, typescript  
 Applicable YTLA core version: **classic**  
-File Update Date: 2026-12-19
+File Update Date: 2026-12-22
 
 ## Concepts
 
@@ -25,6 +25,7 @@ Current modules:
 
 - `lab_notes`: DSH's global lab notebook.
 - `idea_incubator` (Idea Incubator): tracks daily ideas by category, status, linked board card, and final destination.
+- `watcher_monitor` (Watcher Monitor): read-only view of watcher state, daily idea quota, inflight recovery hints, and log tail.
 
 ## Application Package Directory
 
@@ -33,12 +34,16 @@ src/features/dsh_lab/
 ├─ modules/
 │  ├─ _type/           category display name and avatar
 │  ├─ lab_notes/       Lab Notes frontend
-│  └─ idea_incubator/  Idea Incubator frontend
+│  ├─ idea_incubator/  Idea Incubator frontend
+│  └─ watcher_monitor/ read-only Watcher Monitor frontend
 ├─ documents/          documentation
 └─ readme.md
 ```
 
 ## Change History
+
+### 2026-12-22
+- Added the `watcher_monitor` (Watcher Monitor) frontend module
 
 ### 2026-12-19
 - Created the `dsh_lab` feature (display name `DSH_lab`)

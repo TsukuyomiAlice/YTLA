@@ -616,6 +616,8 @@ def run_dsh(
 ) -> str:
     env = os.environ.copy()
     env['DSH_PERMISSION_MODE'] = permission_mode
+    if permission_mode == 'read-only':
+        env['YTLA_READONLY'] = '1'
     if api_key:
         env['DEEPSEEK_API_KEY'] = api_key
 

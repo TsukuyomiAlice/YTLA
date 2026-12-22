@@ -12,6 +12,7 @@ example:
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -21,6 +22,28 @@ PROJECT_ROOT = SCRIPT_PATH.parents[6]
 for root in (str(BACKEND_ROOT), str(PROJECT_ROOT)):
     if root not in sys.path:
         sys.path.insert(0, root)
+
+READ_ONLY_COMMANDS = {'brief', 'show', 'events', 'protocol', 'board'}
+
+
+def configure_readonly_environment(argv=None):
+    """Enable read-only mode automatically in read-only contexts.
+
+    - DSH read-only phases set DSH_PERMISSION_MODE=read-only; force readonly
+      so even write commands fail explicitly instead of touching the DB.
+    - Pure query subcommands use a read-only SQLite connection by default so
+      they work when the data folder/logs are not writable. An explicit
+      YTLA_READONLY value is still respected for other commands.
+    """
+    if os.environ.get('DSH_PERMISSION_MODE', '').strip().lower() == 'read-only':
+        os.environ['YTLA_READONLY'] = '1'
+        return
+    args = sys.argv[1:] if argv is None else list(argv)
+    if args and args[0] in READ_ONLY_COMMANDS:
+        os.environ.setdefault('YTLA_READONLY', '1')
+
+
+configure_readonly_environment()
 
 # The CLI is also an agent interface. Keep its JSON output UTF-8 even on a
 # Windows console whose default code page is not UTF-8.
