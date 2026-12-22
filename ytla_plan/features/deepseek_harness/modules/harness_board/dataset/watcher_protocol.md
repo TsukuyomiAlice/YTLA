@@ -147,8 +147,10 @@ Relevant state fields in `watcher_state.json`:
 The watcher invokes:
 
 ```text
-<DSH CLI> --profile headless
+<DSH CLI> --profile headless --json
 ```
+
+`--json` replaces plain stdout with a newline-delimited event stream. The watcher reads the opening `session` event (`sessionId`) to link each run to its exact DSH session log, and uses the terminal `final` event's `text` as the final answer. If a run fails before the session event arrives or the session log cannot be read, the watcher falls back to time-window matching and marks the audit link method as `time_window` (or `unmatched`). Every Watcher run is recorded by the `deepseek_audit` module (`{DATA_SOURCE_PATH}/deepseek_harness/deepseek_audit/deepseek_audit.db`) with trigger events, full session trace, token usage, API call count, and estimated regional cost.
 
 The default CLI path is:
 
@@ -230,6 +232,8 @@ The board database remains one global SQLite database. The watcher only uses the
 | `HARNESS_IDEA_HOUR` | `9` | Asia/Shanghai hour (0-23) after which the daily idea phase may run; also `--idea-hour` |
 | `HARNESS_IDEA_TIMEOUT` | `600` | Daily idea DSH timeout in seconds; also `--idea-timeout` |
 | `HARNESS_IDEA_RETRY_SECONDS` | `1800` | Retry cooldown in seconds after a failed daily idea phase; also `--idea-retry-seconds` |
+| `HARNESS_WATCHER_AUDIT` | `1` | Set to `0` to disable Watcher writes to `deepseek_audit` |
+| `HARNESS_AUDIT_SYNC_INTERVAL` | `60` | Seconds between incremental `deepseek_audit` imports of this workspace's DSH sessions; `0` disables; also `--audit-sync-interval` |
 
 ## 11. Deliberate limits of this version
 
@@ -240,3 +244,5 @@ The board database remains one global SQLite database. The watcher only uses the
 - The daily idea phase catches up only for the current Asia/Shanghai day; if the watcher is off for whole days, those days' ideas are not backfilled.
 - Deleting `watcher_state.json` resets the daily quota guard and the event-processing history; the state file is the source of truth for the 3-per-day cap and crash recovery. Existing board comment markers still prevent duplicate replies for the same event group.
 - The event table starts with the schema-2 migration; cards created before that have no historical events.
+- `deepseek_audit` recording is best-effort: if the audit database is unwritable, the watcher logs a warning and continues processing the board normally.
+- DSH GUI sessions are imported incrementally by the watcher sync loop and by the `deepseek_audit` API/UI (`POST /deepseek_audit/sessions/sync`); direct DeepSeek API calls in project code are only recorded after this feature is deployed.

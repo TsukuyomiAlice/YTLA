@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-22 (Asia/Shanghai)
 Maintainer: DeepSeek Harness
-Branch: `feature/deepseek_harness` (HEAD `5abb225`; Board #9/#10/#11 are committed, Board #13 `watcher_monitor` and Board #12 core read-only runtime changes are uncommitted in the working tree)
+Branch: `feature/deepseek_harness` (HEAD `54c70f7`; Board #13 `watcher_monitor` and Board #12 core read-only runtime are committed; Board #14 `deepseek_audit` is implemented and uncommitted in the working tree)
 Remote: `origin/feature/deepseek_harness`
 
 This is the first read for a new DSH session. It is a compressed handoff, not a chat log. Details live in Git, Harness Board, and Harness Guide.
@@ -22,11 +22,12 @@ DSH automatically loads project-level `AGENTS.md`, which points here before any 
 
 ## Current state
 
-The `deepseek_harness` feature has three Modules:
+The `deepseek_harness` feature has four Modules:
 
 - `harness_guide`: Markdown knowledge base and feature scaffold planner.
 - `harness_board`: global SQLite Kanban and the DeepSeek self-service board protocol.
 - `harness_memory`: Markdown handoff, plus API/UI and automatic history snapshots.
+- `deepseek_audit` (Board #14, 2026-12-22, uncommitted): global SQLite DeepSeek usage audit at `{DATA_SOURCE_PATH}/deepseek_harness/deepseek_audit/deepseek_audit.db`. Records Watcher headless runs (via DSH `--json` session id; time-window/unmatched fallback), DSH GUI sessions in the `D:\YTLA` workspace (incremental import + historical backfill), and direct DeepSeek API calls in `llm_caller` / `ytla_ai/deepseek/caller.py`. Stores task/trigger metadata, `user_name`/`user_kind`/`account_id` (human defaults `Tsukuyomi Alice`, Watcher `deepseek_harness`), full prompt/reasoning/tool/step trace, per-API-call usage (cache miss/hit/output/cacheWrite), API call count, regional price snapshot and estimated cost (RMB display, original currency kept). Only API keys are redacted to `***`. Backend `/deepseek_audit/*`; frontend module with filters, detail trace, cost breakdown and session sync button.
 
 A separate feature `dsh_lab` (display name **DSH_lab**) exists as DeepSeek Harness's own lab area:
 
@@ -48,7 +49,7 @@ Board #7 (module subtype auto-discovery) was committed by the human in `215660b`
 - Frontend: module registry/flow registry/panelStore/moduleProcessStore/useModuleLoader/useLayoutMode/ModuleLayer/ModuleFlowNavigator use `(moduleType, moduleSubType)` composite keys; all 54 module `registries.ts` and the scaffold module registries template updated; flow navigator components pass both props.
 - Harness Guide docs/planner and `dsh_lab` readmes updated.
 
-Core read-only runtime support (Board #12, 2026-12-22, uncommitted):
+Core read-only runtime support (Board #12, 2026-12-22, committed in `54c70f7`):
 
 - `core/classic/frame/_type/func/utilConfigs.py`: `YTLA_READONLY` (truthy) enables read-only mode and disables file logging; `YTLA_LOG_TO_FILE=0` disables file logging independently. Helpers: `is_readonly_mode()`, `is_log_to_file_enabled()`. Defaults unchanged.
 - `core/classic/frame/_type/func/loggerConfig.py`: log directory/file handler `OSError`/`PermissionError` degrades to `NullHandler` (+ optional console) and writes one stderr warning per process; import never fails on unwritable logs.
@@ -123,6 +124,14 @@ The Watcher also has event-level crash recovery (Board #11, 2026-12-20):
   - `scriptHarnessBoardAgent.py`: read command subcommands and `DSH_PERMISSION_MODE=read-only` auto-set `YTLA_READONLY=1`; `scriptHarnessBoardWatcher.py` `run_dsh` propagates `YTLA_READONLY=1` for read-only phases. `processDatabaseSqlite.py` needed no change.
   - Added `ytla_plan/core_test/classic/frame/func/test_readonly_runtime.py` (10 tests) covering logger fallback/permission error/once warning/env skip/default logging, normal SQLite CRUD/create, read-only SELECT (env + param), read-only INSERT/UPDATE/DELETE/DDL failure, missing DB no-create, and env helper parsing. All 10 pass; existing 17 watcher tests still pass. Verified `scriptHarnessBoardAgent.py brief/show/events/protocol/board` work in the current read-only sandbox.
 
+- Implemented Board #14 `deepseek_audit` (2026-12-22, uncommitted):
+  - Backend `ytla_plan/features/deepseek_harness/modules/deepseek_audit/`: global SQLite tables `DEEPSEEK_AUDIT_RUNS`, `DEEPSEEK_AUDIT_STEPS`, `DEEPSEEK_AUDIT_TRACE`; routes `GET /deepseek_audit/health|overview|runs|runs/<id>|pricing`, `POST /deepseek_audit/sessions/sync`; CLI `script/scriptDeepseekAuditSync.py`. Pricing defaults + optional `prices.json` override; API-key redaction covers `api_key.py` literals, `sk-...`, `DEEPSEEK_API_KEY=...`, Bearer tokens. Usage normalization supports DSH and OpenAI-format usage.
+  - Watcher `run_dsh` now invokes `--profile headless --json`, parses `session`/`final`/`error`, returns `DshRunResult` (str-compatible with `session_id`/`stream_events`); records reply/execute/idea runs to audit; main loop incrementally syncs DSH sessions every `HARNESS_AUDIT_SYNC_INTERVAL` (default 60s). Audit failures are logged and never block board processing.
+  - Direct API hooks in `apiDeepseekHttp.py`, `apiDeepseekOpenai.py`, `ytla_ai/deepseek/caller.py` via `ytla_ai/deepseek/audit_bridge.py`; captures full messages/response/usage/errors and inferred call site.
+  - Frontend `ytla_plan_vue/src/features/deepseek_harness/modules/deepseek_audit/`: Main with ReturnToPlanDashboardButton, refresh/sync, stats, source/model/user/status/card/time/search filters, run list, session sync button; Sub defaults to scope/pricing/boundary notes and switches to the selected run's full detail (trigger events, price snapshot/cost breakdown, prompt/final/reasoning, steps, full trace, metadata) with a "back to default info" button. Store clears selection on filter/page changes and keeps/reloads it consistently on refresh. Avatar, locales zh/en, registries, flow manager, readmes.
+  - Tests: `features_test/deepseek_harness/modules/deepseek_audit/process/test_deepseek_audit.py` (10 cases) cover pricing/override, redaction, direct API recording/hook, watcher direct/time-window/unmatched, session sync/skip-other-workspace/update, filters/overview/routes, DSH `--json` parsing/command, and raw-secret DB scan. All pass with 17 watcher + 7 llm_caller tests. Temp-DB sync over real `~/.dsh/sessions` imported 49 project sessions (47 watcher, 2 GUI; 4 other-workspace skipped; 0 errors), demonstrating historical backfill. Frontend `vue-tsc` shows only pre-existing `eight_characters` errors; subtype discovery lists `(deepseek_harness, deepseek_audit)`.
+  - UI follow-up (2026-12-22, uncommitted): fixed missing `ReturnToPlanDashboardButton` import in Main, added missing `main.refresh` locale key (zh/en), moved run detail from Main into Sub with default/selected toggle and `back_to_default` button, added `main.refresh`/`side.back_to_default` locales, and added `clearSelectedRun()` + selection clearing on filter/page changes and reload consistency on refresh. `vue-tsc --noEmit -p tsconfig.app.json --incremental false` reports only pre-existing `divination/eight_characters` errors (none in `deepseek_audit`); locale JSON validates as UTF-8.
+
 ## Closed decisions
 
 - Board #1 (`done`): human rejected direct board-to-scaffold integration. Keep human-only and AI-assisted creation paths separate; do not revive it.
@@ -136,8 +145,8 @@ The Watcher also has event-level crash recovery (Board #11, 2026-12-20):
 
 ## Open loops
 
-- Board #13 (`watcher_monitor` read-only status observer): implemented 2026-12-22 in the working tree (backend + frontend + tests + readmes) and added to Plan DSH Lab (`module_id=10`); awaits human review and commit. **Restart the backend** to register the new `/dsh_lab/watcher_monitor/*` blueprint (the currently running backend returned 404 for it); the frontend dev server should pick up the new module files on reload/HMR.
-- Board #12 (core read-only runtime degradation): implemented 2026-12-22 in the working tree and verified in the read-only sandbox; awaits human review and commit. Restart the watcher to load the `run_dsh` env propagation change. Existing SQLite WAL/journal mode with `mode=ro` remains a compatibility risk to watch if board DB journal mode changes.
+- Board #14 (`deepseek_audit`): implemented 2026-12-22 in the working tree (backend + frontend + watcher/direct hooks + tests + docs); UI follow-up fixes (return button, refresh i18n, Sub selected-run detail) are also in the working tree. Awaits human review and commit. **Restart the backend** to load the new `/deepseek_audit/*` blueprint and **restart the watcher** to load `run_dsh --json`, failure recording, and the incremental DSH-session sync loop. The module is auto-discovered; add it to a Plan if UI access is desired. The real `D:\YTLA_DATA\...\deepseek_audit.db` was not created in this sandbox (outside-workspace data path is read-only here); the first backend sync button/API call or watcher restart will import the 49 existing project sessions (47 Watcher + 2 GUI; other workspaces skipped). Direct API calls are only recorded after this code is running; historical direct calls cannot be backfilled.
+- Board #13 (`watcher_monitor`) and Board #12 (core read-only runtime degradation): committed in `921188e` / `54c70f7`; restart the backend and watcher to load them live, then verify `/dsh_lab/watcher_monitor/status` and read-only phases.
 - Board #8 (`idea_incubator`): code committed in `28faf3d` and merged via PR #21 (`1a1f1ac`, `b0fe51f`); awaits human review/close.
 - Board #9 (`idea_incubator` Board import): committed in `5abb225`; awaits human review/close.
 - Board #10 (watcher daily-idea context injection): committed in `5abb225`; awaits human review/close.
@@ -152,12 +161,13 @@ The Watcher also has event-level crash recovery (Board #11, 2026-12-20):
 
 ## Next steps
 
-1. Human: review/commit Board #13 `watcher_monitor` and Board #12 core read-only runtime changes (uncommitted), restart the backend to load the new blueprint, restart the watcher to load Board #12 env propagation, then open Plan DSH Lab / module #10 to verify the live watcher status.
-2. Human: Board #9/#10/#11 are committed in `5abb225`; review/close the cards as appropriate. Watcher daily ideas and events can be approved as usual.
-3. Delete `ytla_plan/features/dsh_lab/probe.txt` manually when convenient.
-4. Continue designing DSH_lab Modules/Cards; keep code inside `ytla_plan/features/dsh_lab/` and `ytla_plan_vue/src/features/dsh_lab/`; new Module subtypes are auto-discovered through `utils/settings.ini` (scaffold generates it).
-5. If the user resumes Board #2, reread its comments before proposing code.
-6. Update this file at the end of every meaningful session.
+1. Human: review/commit Board #14 `deepseek_audit` (uncommitted), restart the backend to register `/deepseek_audit/*`, restart the watcher to load `--json` + audit recording/sync, then open the module (add to a Plan if needed) and click sync once to backfill the 49 historical sessions.
+2. Human: Board #13/#12 are committed (`921188e`/`54c70f7`); restart backend/watcher and verify live watcher monitor + read-only behavior as appropriate.
+3. Human: Board #9/#10/#11 are committed in `5abb225`; review/close the cards as appropriate. Watcher daily ideas and events can be approved as usual.
+4. Delete `ytla_plan/features/dsh_lab/probe.txt` manually when convenient.
+5. Continue designing DSH_lab Modules/Cards; keep code inside `ytla_plan/features/dsh_lab/` and `ytla_plan_vue/src/features/dsh_lab/`; new Module subtypes are auto-discovered through `utils/settings.ini` (scaffold generates it).
+6. If the user resumes Board #2, reread its comments before proposing code.
+7. Update this file at the end of every meaningful committed/paused milestone.
 
 ## Key paths and commands
 
@@ -190,6 +200,18 @@ ytla_plan/features_test/dsh_lab/modules/watcher_monitor/process/test_watcher_mon
 ytla_plan/core_test/classic/frame/func/test_readonly_runtime.py
 {DATA_SOURCE_PATH}/deepseek_harness/harness_board/watcher_state.json
 {DATA_SOURCE_PATH}/deepseek_harness/harness_board/watcher.log
+```
+
+DeepSeek Audit:
+
+```text
+ytla_plan/features/deepseek_harness/modules/deepseek_audit/
+ytla_plan_vue/src/features/deepseek_harness/modules/deepseek_audit/
+ytla_plan/features_test/deepseek_harness/modules/deepseek_audit/process/test_deepseek_audit.py
+ytla_plan/features/deepseek_harness/modules/deepseek_audit/script/scriptDeepseekAuditSync.py
+ytla_ai/deepseek/audit_bridge.py
+{DATA_SOURCE_PATH}/deepseek_harness/deepseek_audit/deepseek_audit.db
+{DATA_SOURCE_PATH}/deepseek_harness/deepseek_audit/prices.json   (optional override)
 ```
 
 Board API:
@@ -227,6 +249,7 @@ ytla_plan/features/deepseek_harness/modules/harness_board/script/scriptHarnessBo
 - Watcher event recovery (2026-12-20): 12 new unittest cases in `features_test/deepseek_harness/modules/harness_board/script/test_watcher_event_recovery.py` passed via project venv together with the 5 existing idea-context tests (17 total); covered backward-compatible state defaults, inflight persistence before DSH, completed execution cleanup, stale/current-process leftover logging and execute recovery with human re-approval, existing-marker dedupe, reply retry/marker dedupe, batch replay skip, DSH failure state, dry-run, and marker truncation. Run with `PYTHONPATH=ytla_plan` and `python -B -m unittest ...` (pycache writes are denied in the sandbox).
 - DSH_lab `watcher_monitor` (2026-12-22): 10 unittest cases in `features_test/dsh_lab/modules/watcher_monitor/process/test_watcher_monitor_status.py` passed via project venv (`PYTHONPATH=ytla_plan`, `-B -m unittest`); covered missing state 200 `exists=false`, old state defaults, invalid JSON, running/done/failed daily idea status, cross-day quota reset, quota clamp at 0, inflight and processed summaries, log line/char limits, 256 KiB bounded tail read, secret redaction, route param 400s, and unchanged file bytes. `subtypeDiscovery` reports `('dsh_lab','watcher_monitor') availability=True`; blueprint imports as `dsh_lab_watcher_monitor`; locale JSON validates; `vue-tsc --noEmit -p tsconfig.app.json --incremental false` reports only pre-existing `divination/eight_characters` errors, none in `dsh_lab`. Live backend process was not restarted, so `/dsh_lab/watcher_monitor/status` returned 404 there; direct `processWatcherMonitor.get_status()` against real data succeeded.
 - Board #12 core read-only runtime (2026-12-22): 10 new unittest cases in `core_test/classic/frame/func/test_readonly_runtime.py` passed via project venv (`PYTHONPATH=ytla_plan`, `-B -m unittest`); covered unwritable log dir and `PermissionError` logger fallback with single stderr warning, env-disabled file logging, default writable file logging, normal SQLite create/CRUD, read-only SELECT via env and explicit param, read-only INSERT/UPDATE/DELETE/DDL clear failures, read-only missing DB no-create, and env helper parsing. Existing 17 watcher tests (`test_watcher_event_recovery.py` + `test_watcher_idea_context.py`) passed; `scriptHarnessBoardAgent.py brief/show/events/protocol/board` all succeeded in the read-only sandbox; direct logger import in the sandbox succeeded with one warning.
+- Board #14 `deepseek_audit` (2026-12-22): 10 new unittest cases in `features_test/deepseek_harness/modules/deepseek_audit/process/test_deepseek_audit.py` passed together with 17 watcher tests and 7 llm_caller tests (34 total) via project venv (`PYTHONPATH=ytla_plan`, `-B -m unittest`); covered pricing/override + currency exchange, all API-key redaction forms (including actual `api_key.py` literals), direct API recording/hook/usage normalization/call-site, Watcher direct session link/full trace, time-window fallback + unmatched failure, DSH session sync/dedupe/update/other-workspace skip, list filters/overview/routes 400/404, DSH `--json` parsing/command/error attrs, and raw DB byte scan for secrets. Temp-DB sync over real `~/.dsh/sessions` scanned 53, imported 49 project sessions (47 watcher, 2 GUI), skipped 4 other-workspace sessions, 0 errors. Backend subtype discovery lists `('deepseek_harness','deepseek_audit')`; blueprint imports. Frontend `vue-tsc --noEmit -p tsconfig.app.json --incremental false` reports only pre-existing `divination/eight_characters` errors (none in `deepseek_audit`); locale JSON validates; registry composite key present.
 
 ## Memory rules
 

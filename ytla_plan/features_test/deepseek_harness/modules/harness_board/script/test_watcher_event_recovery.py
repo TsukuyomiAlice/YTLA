@@ -12,6 +12,10 @@ from features.deepseek_harness.modules.harness_board.script import (
     scriptHarnessBoardWatcher as watcher,
 )
 
+# These tests mock DSH runs and should not write audit records to the user's
+# real global audit database.
+watcher.AUDIT_ENABLED = False
+
 
 def _event(
     event_id: int,

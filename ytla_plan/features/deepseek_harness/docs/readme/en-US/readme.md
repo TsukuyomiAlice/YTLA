@@ -26,7 +26,7 @@ For customized YTLA project copies, please check the configuration and compatibi
 
 ## Concepts
 
-(Describe the feature you're going to make here)
+DeepSeek Harness backend feature. Modules: `harness_guide` (docs & planner), `harness_board` (global Kanban + watcher), `harness_memory` (HANDOFF.md), and `deepseek_audit` (global SQLite audit of every DeepSeek trigger: task metadata, full traces, token usage, API call count and estimated regional cost).
 
 ## Application Package Directory
 
@@ -36,5 +36,8 @@ For customized YTLA project copies, please check the configuration and compatibi
 
 ### 2026-12-18
 New Creation.
+
+### 2026-12-22
+Added `deepseek_audit` module (global SQLite audit database, session import/backfill, direct API call hooks).
             
 

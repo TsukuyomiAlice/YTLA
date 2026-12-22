@@ -68,6 +68,10 @@ DEFAULT_EXECUTE_TIMEOUT = 1800
 DEFAULT_IDEA_TIMEOUT = 600
 DEFAULT_IDEA_RETRY_SECONDS = 1800
 DEFAULT_IDEA_HOUR = 9
+DEFAULT_AUDIT_SYNC_INTERVAL = 60
+AUDIT_ENABLED = os.environ.get('HARNESS_WATCHER_AUDIT', '1').strip().lower() not in (
+    '0', 'false', 'no', 'off'
+)
 MAX_DAILY_IDEAS = 3
 PROCESSED_EVENT_HISTORY_LIMIT = 100
 INFLIGHT_STALE_SECONDS = 300
@@ -102,6 +106,35 @@ class BoardApiError(RuntimeError):
 
 class DshError(RuntimeError):
     """A DSH headless invocation failed."""
+
+    def __init__(self, message: str, *, session_id: str = '', stream_events=None):
+        super().__init__(message)
+        self.session_id = session_id or ''
+        self.stream_events = list(stream_events or [])
+
+
+class DshRunResult(str):
+    """Final answer text with the DSH session metadata attached."""
+
+    def __new__(
+        cls,
+        text: str,
+        *,
+        session_id: str = '',
+        stream_events=None,
+        started_at: str | None = None,
+        ended_at: str | None = None,
+        stderr: str = '',
+        returncode: int = 0,
+    ):
+        instance = str.__new__(cls, text)
+        instance.session_id = session_id or ''
+        instance.stream_events = list(stream_events or [])
+        instance.started_at = started_at
+        instance.ended_at = ended_at
+        instance.stderr = stderr or ''
+        instance.returncode = returncode
+        return instance
 
 
 def now_iso() -> str:
@@ -607,13 +640,48 @@ class SingleInstanceLock:
                 self.handle = None
 
 
+def parse_dsh_json_stream(stdout: str) -> dict:
+    """Parse the newline-delimited event stream emitted by DSH --json."""
+    events = []
+    errors = []
+    session_id = ''
+    final_text = None
+    for raw_line in (stdout or '').splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(event, dict):
+            continue
+        events.append(event)
+        event_type = event.get('type')
+        if event_type == 'session':
+            session_id = str(
+                event.get('sessionId') or event.get('session_id') or event.get('id') or session_id
+            )
+        elif event_type == 'final':
+            text = event.get('text')
+            final_text = text if isinstance(text, str) else ''
+        elif event_type == 'error':
+            errors.append(str(event.get('message') or event.get('error') or 'DSH error'))
+    return {
+        'events': events,
+        'session_id': session_id,
+        'final_text': final_text,
+        'errors': errors,
+    }
+
+
 def run_dsh(
     cli: Path,
     prompt: str,
     permission_mode: str,
     api_key: str | None,
     timeout: int,
-) -> str:
+) -> DshRunResult:
     env = os.environ.copy()
     env['DSH_PERMISSION_MODE'] = permission_mode
     if permission_mode == 'read-only':
@@ -621,7 +689,8 @@ def run_dsh(
     if api_key:
         env['DEEPSEEK_API_KEY'] = api_key
 
-    command = [str(cli), '--profile', 'headless']
+    started_at = now_iso()
+    command = [str(cli), '--profile', 'headless', '--json']
     LOGGER.info('启动 DSH headless：mode=%s item_prompt_chars=%s', permission_mode, len(prompt))
     try:
         completed = subprocess.run(
@@ -638,20 +707,106 @@ def run_dsh(
         )
     except subprocess.TimeoutExpired as exc:
         stderr = (exc.stderr or '') if isinstance(exc.stderr, str) else ''
-        raise DshError(f'DSH headless 超时（{timeout}s）{stderr[-1000:]}')
+        partial_stdout = (exc.stdout or '') if isinstance(exc.stdout, str) else ''
+        parsed = parse_dsh_json_stream(partial_stdout)
+        raise DshError(
+            f'DSH headless 超时（{timeout}s）{stderr[-1000:]}',
+            session_id=parsed['session_id'],
+            stream_events=parsed['events'],
+        )
     except OSError as exc:
         raise DshError(f'无法启动 DSH headless：{exc}')
 
+    parsed = parse_dsh_json_stream(completed.stdout or '')
+    session_id = parsed['session_id']
+    events = parsed['events']
+    ended_at = now_iso()
+
     if completed.returncode != 0:
         stderr = (completed.stderr or '').strip()
-        raise DshError(
-            f'DSH headless 退出码 {completed.returncode}：{stderr[-2000:]}'
+        detail = '；'.join(parsed['errors'])
+        message = (
+            f'DSH headless 退出码 {completed.returncode}：{detail or stderr[-2000:]}'
+        )
+        raise DshError(message, session_id=session_id, stream_events=events)
+
+    if events:
+        if parsed['errors']:
+            raise DshError(
+                'DSH headless 返回错误：' + '；'.join(parsed['errors']),
+                session_id=session_id,
+                stream_events=events,
+            )
+        final_answer = parsed['final_text']
+        if final_answer is None:
+            # Backward-compatible fallback when a stream lacks the terminal
+            # final event: use the last assistant text event if present.
+            for event in reversed(events):
+                if event.get('type') == 'text' and isinstance(event.get('text'), str):
+                    final_answer = event['text']
+                    break
+        if not final_answer or not final_answer.strip():
+            raise DshError(
+                'DSH headless 没有返回最终文本',
+                session_id=session_id,
+                stream_events=events,
+            )
+        return DshRunResult(
+            final_answer,
+            session_id=session_id,
+            stream_events=events,
+            started_at=started_at,
+            ended_at=ended_at,
+            stderr=completed.stderr or '',
+            returncode=completed.returncode,
         )
 
+    # No JSON event stream arrived (unexpected but keep plain-text fallback).
     final_answer = (completed.stdout or '').strip()
     if not final_answer:
-        raise DshError('DSH headless 没有返回最终文本')
-    return final_answer
+        raise DshError('DSH headless 没有返回最终文本', session_id=session_id)
+    return DshRunResult(
+        final_answer,
+        session_id=session_id,
+        stream_events=[],
+        started_at=started_at,
+        ended_at=ended_at,
+        stderr=completed.stderr or '',
+        returncode=completed.returncode,
+    )
+
+
+def _sync_audit_sessions() -> None:
+    if not AUDIT_ENABLED:
+        return
+    try:
+        from features.deepseek_harness.modules.deepseek_audit.process import (
+            processDeepseekAudit as audit,
+        )
+        summary = audit.sync_sessions(force=False)
+        if summary.get('imported') or summary.get('updated') or summary.get('errors'):
+            LOGGER.info(
+                'DeepSeek 审计会话同步：scanned=%s imported=%s updated=%s skipped=%s errors=%s',
+                summary.get('scanned'),
+                summary.get('imported'),
+                summary.get('updated'),
+                summary.get('skipped'),
+                summary.get('errors'),
+            )
+    except Exception as exc:
+        LOGGER.warning('DeepSeek 审计会话同步失败（不影响 Watcher）：%s', exc)
+
+
+def _audit_watcher_run(**kwargs) -> None:
+    if not AUDIT_ENABLED:
+        return
+    try:
+        from features.deepseek_harness.modules.deepseek_audit.process import (
+            processDeepseekAudit as audit,
+        )
+        audit.handle_record_watcher_run(**kwargs)
+    except Exception as exc:
+        LOGGER.warning('写入 DeepSeek 审计记录失败（不影响 Watcher）：%s', exc)
 
 
 def _json_block(value) -> str:
@@ -1115,22 +1270,37 @@ def maybe_handle_daily_ideas(
     state.data['idea_attempt_at'] = attempt_iso
     state.save()
 
+    idea_started_at = now_iso()
+    idea_prompt = ''
+    idea_final_answer = ''
+    idea_session_id = ''
+    idea_stream_events = []
+    idea_fingerprint = _hash_payload({
+        'kind': 'daily_idea',
+        'date': today,
+        'attempt_at': attempt_iso,
+        'existing_count': existing_count,
+    })
     try:
         idea_context = fetch_idea_context(api)
-        final_answer = run_dsh(
+        idea_prompt = build_idea_prompt(
+            today,
+            existing_count,
+            max_new,
+            MAX_DAILY_IDEAS,
+            idea_context,
+        )
+        result = run_dsh(
             dsh_cli,
-            build_idea_prompt(
-                today,
-                existing_count,
-                max_new,
-                MAX_DAILY_IDEAS,
-                idea_context,
-            ),
+            idea_prompt,
             permission_mode='read-only',
             api_key=api_key,
             timeout=idea_timeout,
         )
-        ideas = parse_ideas_response(final_answer, max_new)
+        idea_final_answer = str(result)
+        idea_session_id = getattr(result, 'session_id', '') or ''
+        idea_stream_events = getattr(result, 'stream_events', None) or []
+        ideas = parse_ideas_response(idea_final_answer, max_new)
         created = 0
         for idea in ideas:
             current_count = int(state.data.get('idea_count') or 0)
@@ -1153,6 +1323,21 @@ def maybe_handle_daily_ideas(
         state.data['idea_status'] = 'done'
         state.data['idea_attempt_at'] = attempt_iso
         state.save()
+        _audit_watcher_run(
+            item=None,
+            events=[],
+            action='idea',
+            permission_mode='read-only',
+            prompt=idea_prompt,
+            final_answer=idea_final_answer,
+            status='completed',
+            session_id=idea_session_id,
+            stream_events=idea_stream_events,
+            watcher_run_id=state.run_id,
+            watcher_fingerprint=idea_fingerprint,
+            started_at=idea_started_at,
+            ended_at=now_iso(),
+        )
         LOGGER.info(
             '每日 idea 阶段完成：date=%s created=%s total_today=%s',
             today,
@@ -1162,6 +1347,22 @@ def maybe_handle_daily_ideas(
         return True
     except (DshError, BoardApiError, ValueError) as exc:
         LOGGER.error('每日 idea 阶段失败 date=%s：%s', today, exc)
+        _audit_watcher_run(
+            item=None,
+            events=[],
+            action='idea',
+            permission_mode='read-only',
+            prompt=idea_prompt,
+            final_answer=idea_final_answer,
+            status='failed',
+            error=str(exc),
+            session_id=getattr(exc, 'session_id', '') or idea_session_id,
+            stream_events=getattr(exc, 'stream_events', None) or idea_stream_events,
+            watcher_run_id=state.run_id,
+            watcher_fingerprint=idea_fingerprint,
+            started_at=idea_started_at,
+            ended_at=now_iso(),
+        )
         state.data['idea_status'] = 'failed'
         state.data['idea_attempt_at'] = attempt_iso
         state.save()
@@ -1426,16 +1627,36 @@ def handle_item(
     )
     timeout = execute_timeout if action == 'execute' else reply_timeout
 
+    run_started_at = now_iso()
     try:
-        final_answer = run_dsh(
+        result = run_dsh(
             dsh_cli,
             prompt,
             permission_mode=permission_mode,
             api_key=api_key,
             timeout=timeout,
         )
+        final_answer = str(result)
+        result_session_id = getattr(result, 'session_id', '') or ''
+        result_stream_events = getattr(result, 'stream_events', None) or []
     except DshError as exc:
         LOGGER.error('DSH headless 处理失败 item=%s action=%s：%s', item_id, action, exc)
+        _audit_watcher_run(
+            item=item,
+            events=events,
+            action=action,
+            permission_mode=permission_mode,
+            prompt=prompt,
+            final_answer='',
+            status='failed',
+            error=str(exc),
+            session_id=getattr(exc, 'session_id', '') or '',
+            stream_events=getattr(exc, 'stream_events', None) or [],
+            watcher_run_id=inflight.get('run_id') or state.run_id,
+            watcher_fingerprint=fingerprint,
+            started_at=run_started_at,
+            ended_at=now_iso(),
+        )
         try:
             fresh = api.item(item_id)
             message = compose_watcher_message(
@@ -1458,6 +1679,21 @@ def handle_item(
         state.save()
         return
 
+    _audit_watcher_run(
+        item=item,
+        events=events,
+        action=action,
+        permission_mode=permission_mode,
+        prompt=prompt,
+        final_answer=final_answer,
+        status='completed',
+        session_id=result_session_id,
+        stream_events=result_stream_events,
+        watcher_run_id=inflight.get('run_id') or state.run_id,
+        watcher_fingerprint=fingerprint,
+        started_at=run_started_at,
+        ended_at=now_iso(),
+    )
     message = compose_watcher_message(final_answer, event_ids, fingerprint, 'completed')
     fresh = api.item(item_id)
     api.respond(item_id, message, response_status(fresh))
@@ -1611,6 +1847,14 @@ def build_parser() -> argparse.ArgumentParser:
         default=int(os.environ.get('HARNESS_IDEA_RETRY_SECONDS', DEFAULT_IDEA_RETRY_SECONDS)),
         help='minimum seconds to wait before retrying a failed daily idea phase',
     )
+    parser.add_argument(
+        '--audit-sync-interval',
+        type=float,
+        default=float(os.environ.get(
+            'HARNESS_AUDIT_SYNC_INTERVAL', DEFAULT_AUDIT_SYNC_INTERVAL
+        )),
+        help='seconds between incremental DSH session imports into deepseek_audit (0 disables)',
+    )
     return parser
 
 
@@ -1660,6 +1904,7 @@ def main() -> int:
 
     try:
         with SingleInstanceLock(state_dir / 'watcher.lock'):
+            last_audit_sync = 0.0
             while True:
                 try:
                     initialize_cursor(api, state, args.process_backlog, args.dry_run)
@@ -1683,6 +1928,13 @@ def main() -> int:
                         args.idea_hour,
                         args.dry_run,
                     )
+                    if (
+                        not args.dry_run
+                        and args.audit_sync_interval > 0
+                        and time.monotonic() - last_audit_sync >= args.audit_sync_interval
+                    ):
+                        last_audit_sync = time.monotonic()
+                        _sync_audit_sessions()
                 except BoardApiError as exc:
                     LOGGER.warning('看板 API 不可用：%s', exc)
                     if args.once:
