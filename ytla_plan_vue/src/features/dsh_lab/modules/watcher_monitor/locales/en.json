@@ -1,0 +1,99 @@
+{
+  "subtype_name": "Watcher Monitor",
+  "subtype_description": "Read-only view of the watcher state file, today's daily idea quota, event cursor, inflight recovery hints, and log tail",
+  "statuses": {
+    "not_started": "Not started today",
+    "running": "Running",
+    "done": "Done",
+    "failed": "Failed",
+    "unknown": "Unknown"
+  },
+  "actions": {
+    "execute": "Execute",
+    "reply": "Reply"
+  },
+  "common": {
+    "retry": "Retry"
+  },
+  "main": {
+    "eyebrow": "DSH_lab · Watcher Monitor",
+    "title": "Watcher Status Monitor",
+    "subtitle": "Check in read-only mode whether the watcher is healthy, today's daily idea phase and remaining quota, and whether a leftover inflight event exists.",
+    "refresh": "Refresh",
+    "loading": "Loading watcher status...",
+    "readonly_note": "Read-only observer: no board SQLite reads, no state/log/board writes, and no watcher start or stop; remaining quota is display-only.",
+    "banners": {
+      "missing_state": "watcher_state.json was not found. The watcher may not have started yet or may use another data directory; this module is read-only and will not create files.",
+      "parse_error": "The state file could not be parsed: {message}"
+    },
+    "state": {
+      "title": "State file",
+      "exists": "Present",
+      "missing": "Missing",
+      "updated_at": "Last updated",
+      "last_poll_at": "Last poll"
+    },
+    "cursor": {
+      "title": "Event cursor",
+      "last_event_id": "Last event ID"
+    },
+    "daily": {
+      "title": "Today's daily ideas",
+      "today": "Today (Asia/Shanghai)",
+      "status": "Phase status",
+      "count": "Created today",
+      "remaining": "Remaining quota",
+      "quota_value": "{remaining} / {max}",
+      "attempt_at": "Last attempt",
+      "last_record": "Last recorded date",
+      "item_ids": "Today's card IDs",
+      "none": "None",
+      "quota_note": "Daily cap is 3; shown for display only"
+    },
+    "processed": {
+      "title": "Processed events",
+      "count": "Stored records",
+      "last_processed_at": "Last processed"
+    },
+    "inflight": {
+      "title": "Inflight and recovery",
+      "none": "There is no leftover inflight event.",
+      "present_title": "A leftover inflight event exists",
+      "present_hint": "The watcher may be processing right now, or the previous run was interrupted before cleanup. Check the workspace; if it stays unchanged for a long time, follow watcher_protocol and move the card into doing again to run it.",
+      "action": "Action",
+      "item": "Item",
+      "events": "Event IDs",
+      "started_at": "Started at",
+      "age": "Age",
+      "run_id": "Run ID",
+      "pid": "PID",
+      "fingerprint": "Fingerprint"
+    },
+    "log": {
+      "title": "Watcher log tail",
+      "missing": "watcher.log is missing.",
+      "empty": "No log lines to display.",
+      "lines_label": "Lines",
+      "summary": "Returned {returned} / {requested} lines",
+      "shortened": "{count} lines exceeded {chars} characters and were shortened",
+      "readonly_note": "Reads at most the last {max_lines} lines / 256 KiB; each line is capped at {max_line_chars} characters; common secret formats are redacted."
+    }
+  },
+  "side": {
+    "eyebrow": "Watcher Monitor",
+    "title": "Read-only notes",
+    "subtitle": "This module only reads watcher runtime files to help you verify the cursor, daily idea phase, and recovery state.",
+    "boundaries_title": "Read-only boundary",
+    "boundary_board": "Does not read board SQLite tables",
+    "boundary_files": "Does not write watcher_state.json, watcher.log, or the board",
+    "boundary_process": "Does not start, stop, or restart the watcher, and takes no lock",
+    "boundary_quota": "Remaining daily idea quota is display-only; the watcher enforces the cap",
+    "sources_title": "Data sources",
+    "source_state": "State file: DATA_SOURCE_PATH/deepseek_harness/harness_board/watcher_state.json",
+    "source_log": "Log: watcher.log in the same directory, read from the tail only",
+    "snapshot_title": "Current snapshot",
+    "snapshot_state": "State file: {state}",
+    "snapshot_cursor": "Last event: {event}",
+    "snapshot_quota": "Remaining today: {remaining} / {max}"
+  }
+}

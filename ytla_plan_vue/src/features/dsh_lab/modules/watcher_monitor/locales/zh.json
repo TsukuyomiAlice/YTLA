@@ -1,0 +1,99 @@
+{
+  "subtype_name": "Watcher 观测器",
+  "subtype_description": "只读展示 Watcher 状态文件、今日每日想法配额、事件游标、inflight 恢复提示与日志尾部",
+  "statuses": {
+    "not_started": "今日未开始",
+    "running": "运行中",
+    "done": "已完成",
+    "failed": "失败",
+    "unknown": "未知"
+  },
+  "actions": {
+    "execute": "执行 (execute)",
+    "reply": "回应 (reply)"
+  },
+  "common": {
+    "retry": "重试"
+  },
+  "main": {
+    "eyebrow": "DSH_lab · Watcher Monitor",
+    "title": "Watcher 状态观测器",
+    "subtitle": "只读确认 Watcher 是否正常运行、今日每日想法阶段与剩余配额，以及是否存在未清理的 inflight 事件。",
+    "refresh": "刷新",
+    "loading": "正在读取 Watcher 状态...",
+    "readonly_note": "只读观测：不读取看板 SQLite，不写入状态/日志/看板，不启动或停止 Watcher；剩余配额仅用于展示。",
+    "banners": {
+      "missing_state": "未找到 watcher_state.json。Watcher 可能尚未启动或使用了不同数据目录；本模块只读，不会创建状态文件。",
+      "parse_error": "状态文件无法解析：{message}"
+    },
+    "state": {
+      "title": "状态文件",
+      "exists": "存在",
+      "missing": "不存在",
+      "updated_at": "最后更新",
+      "last_poll_at": "最近轮询"
+    },
+    "cursor": {
+      "title": "事件游标",
+      "last_event_id": "最后事件 ID"
+    },
+    "daily": {
+      "title": "今日每日想法",
+      "today": "今日日期 (Asia/Shanghai)",
+      "status": "阶段状态",
+      "count": "今日已创建",
+      "remaining": "剩余配额",
+      "quota_value": "{remaining} / {max}",
+      "attempt_at": "最近尝试",
+      "last_record": "上次记录日期",
+      "item_ids": "今日卡片 ID",
+      "none": "无",
+      "quota_note": "每日上限 3 条，此处仅用于展示"
+    },
+    "processed": {
+      "title": "已处理事件",
+      "count": "保留记录",
+      "last_processed_at": "最近处理"
+    },
+    "inflight": {
+      "title": "Inflight 与恢复提示",
+      "none": "当前没有未清理的 inflight 事件。",
+      "present_title": "存在未清理的 inflight 事件",
+      "present_hint": "这可能表示 Watcher 正在处理，或上次运行中断后尚未清理。请确认工作区状态；如果长时间没有变化，请按 watcher_protocol 检查，并重新把卡片移入 doing 才会再次执行。",
+      "action": "动作",
+      "item": "卡片",
+      "events": "事件 ID",
+      "started_at": "开始时间",
+      "age": "已持续",
+      "run_id": "Run ID",
+      "pid": "PID",
+      "fingerprint": "Fingerprint"
+    },
+    "log": {
+      "title": "Watcher 日志尾部",
+      "missing": "watcher.log 不存在。",
+      "empty": "没有可显示的日志行。",
+      "lines_label": "显示行数",
+      "summary": "已返回 {returned} / {requested} 行",
+      "shortened": "{count} 行超过 {chars} 字符已截断",
+      "readonly_note": "最多读取末尾 {max_lines} 行、256 KiB；单行最长 {max_line_chars} 字符；常见密钥格式会脱敏。"
+    }
+  },
+  "side": {
+    "eyebrow": "Watcher Monitor",
+    "title": "只读观测说明",
+    "subtitle": "这个模块只读取 Watcher 运行文件，帮助你确认游标、每日想法阶段和恢复状态。",
+    "boundaries_title": "只读边界",
+    "boundary_board": "不读取看板 SQLite 表",
+    "boundary_files": "不写入 watcher_state.json、watcher.log 或看板",
+    "boundary_process": "不启动、停止、重启 Watcher，也不获取锁",
+    "boundary_quota": "每日想法剩余配额只用于展示，上限以 Watcher 为准",
+    "sources_title": "数据来源",
+    "source_state": "状态文件：DATA_SOURCE_PATH/deepseek_harness/harness_board/watcher_state.json",
+    "source_log": "日志：同一目录下的 watcher.log，仅读取尾部",
+    "snapshot_title": "当前快照",
+    "snapshot_state": "状态文件：{state}",
+    "snapshot_cursor": "最后事件：{event}",
+    "snapshot_quota": "今日剩余配额：{remaining} / {max}"
+  }
+}
