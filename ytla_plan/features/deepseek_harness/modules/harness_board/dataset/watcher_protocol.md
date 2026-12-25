@@ -10,6 +10,8 @@ It watches the Harness Board event feed and does three kinds of work:
 2. **Execution phase** — after explicit human permission, run DSH headless with workspace write access and execute the approved task.
 3. **Daily idea phase** — once per day (Asia/Shanghai, after 09:00), run DSH headless in read-only mode to propose up to three ideas, then create the idea cards through the board API.
 
+In the same process/poll loop it also polls initialized `agile/kanban` boards that have enabled **harness-type** AI agents, and runs the same reply/execute phases on their behalf (see section 3.1). Pure API agents (`instance_type=api`) are skipped here and left to the external API runner.
+
 The actual thinking is done by the DeepSeek Harness headless CLI. The watcher itself only schedules, prompts, logs, and writes the result back through the normal board API.
 
 ## 2. Start
@@ -52,6 +54,27 @@ GET /harness_board/agent/events?after=<event_id>&limit=100
 
 The event record includes `actor` (`human` or `deepseek_harness`) and details for the mutation.
 
+### 3.1 Agile Kanban boards
+
+On each poll (including the first loop after startup) the watcher reads `GET /agile/kanban/boards` and discovers only boards that are:
+
+- `kind=kanban` (the Harness Board pseudo-board is ignored);
+- initialized;
+- bound to a valid `plan_id + module_id`; and
+- configured with at least one enabled AI agent whose `instance_type` is `harness`.
+
+For each discovered board it reads `GET /agile/kanban/agent/events?plan_id=...&module_id=...&after=<cursor>&limit=<batch>` using that board's own cursor. Only `human` events are considered; transfer/import bookkeeping (`item_transferred`, `waiting_downgraded`, details with `imported_from_transfer`) and non-human events are skipped. Each pending event is matched against the board's enabled harness agents using their trigger rules (`all_events`, `mention_or_assign`, `new_items`) and the board's default responder; when a default responder matches an event, the server narrows `eligible_agents` to it.
+
+Before invoking DSH, the watcher calls `POST /agile/kanban/agent/claim` with the selected `agent_identity` and `event_id`, so even when several AI instances are eligible, each event is responded to by at most one AI. Events already claimed by another AI (or already completed) are skipped. The final reply is written with:
+
+```http
+POST /agile/kanban/agent/respond
+```
+
+using that AI's own `agent_identity`, the triggering `event_id` (so the claim is completed), and `status=review` (or `done` if the item is already done). The comment and event authors are the configured AI identity, not a shared `deepseek_harness` identity, and the comment ends with the same `[harness-watcher ...]` audit marker. The prompt includes the board context, the AI's name/identity/provider/version/prompt/trigger/permissions, the triggering human events, and the current item with comments/events.
+
+Cursor behaviour on first discovery: when the watcher sees an initialized kanban board for the first time, its per-board cursor starts at `0` (unlike the Harness Board default start which jumps to the latest event). It therefore claims and answers eligible, unclaimed human events that already exist on that board, such as a newly created card that was waiting for its configured AI.
+
 ## 4. Permission: how to approve execution
 
 The approval signal is:
@@ -63,6 +86,8 @@ The approval signal is:
 If the human moves the card to `doing` and then moves it elsewhere before the watcher processes the event, the latest status move wins and the watcher will not execute.
 
 If a change and an approval arrive in the same event batch, the last human status move decides. A comment/body edit after the approval does not revoke it.
+
+The same `doing` approval applies to kanban boards: an enabled harness-type AI agent with workspace execute permission runs with `DSH_PERMISSION_MODE=workspace-write` only when the human moved the item into `doing` (and it is still in `doing`); otherwise kanban events run in `read-only` mode. Pure API agents never execute workspace commands through this watcher.
 
 ## 5. Reply phase
 
@@ -216,7 +241,25 @@ Event-processing recovery fields (backward-compatible; missing values default to
 - `inflight_event` is written before DSH starts and cleared after the result/error is handled. `run_id` and `pid` distinguish the current process from a stale marker left by a previous process; `started_at` and age are logged when recovering.
 - `processed_events` keeps a capped recent history (last 100 events) of handled event ids and fingerprints. On replay after a crash, already processed events are skipped. `outcome` is one of `completed`, `failed`, `interrupted`, or `already_processed`.
 - `event_ids`/`fingerprint` also appear in the watcher comment marker for board-side dedupe if the state file is behind the board.
-- The watcher still uses one process lock, one cursor, and only the board API; it never writes the board SQLite tables directly.
+
+Kanban boards use backward-compatible per-board buckets in the same state file under `kanban_boards`, keyed by `plan_id:module_id`:
+
+```json
+{
+  "kanban_boards": {
+    "2:15": {
+      "cursor": 131,
+      "last_poll_at": "2026-12-25T03:20:00Z",
+      "inflight_event": null,
+      "processed_events": []
+    }
+  }
+}
+```
+
+- A missing `kanban_boards` object is created on load without touching the Harness Board cursor (`last_event_id`), `inflight_event`, `processed_events`, or daily-idea fields. A new board bucket starts with `cursor: 0`.
+- Each board has its own `inflight_event` (including `plan_id`, `module_id`, `agent_identity`) and `processed_events` (same capped history format as the Harness Board). Crash recovery semantics are identical: an interrupted execute is never replayed automatically and posts an interruption comment through the same AI identity; a reply inflight is cleared and retried unless the audit marker already exists.
+- The watcher still uses one process lock, one Harness Board cursor, per-board kanban cursors, and only the board APIs; it never writes either board's SQLite tables directly.
 
 The board database remains one global SQLite database. The watcher only uses the board API and does not read or write board tables directly.
 
@@ -235,6 +278,8 @@ The board database remains one global SQLite database. The watcher only uses the
 | `HARNESS_WATCHER_AUDIT` | `1` | Set to `0` to disable Watcher writes to `deepseek_audit` |
 | `HARNESS_AUDIT_SYNC_INTERVAL` | `60` | Seconds between incremental `deepseek_audit` imports of this workspace's DSH sessions; `0` disables; also `--audit-sync-interval` |
 
+The Kanban poll reuses `HARNESS_WATCHER_INTERVAL`, `HARNESS_WATCHER_BATCH`, `--reply-timeout`/`--execute-timeout`, the same DSH CLI and API key resolution, the same single-instance lock/log, and the same `deepseek_audit` recording path. No extra Kanban-specific environment variables are required in this phase.
+
 ## 11. Deliberate limits of this version
 
 - One watcher process; no multi-worker claim yet.
@@ -246,3 +291,6 @@ The board database remains one global SQLite database. The watcher only uses the
 - The event table starts with the schema-2 migration; cards created before that have no historical events.
 - `deepseek_audit` recording is best-effort: if the audit database is unwritable, the watcher logs a warning and continues processing the board normally.
 - DSH GUI sessions are imported incrementally by the watcher sync loop and by the `deepseek_audit` API/UI (`POST /deepseek_audit/sessions/sync`); direct DeepSeek API calls in project code are only recorded after this feature is deployed.
+- Kanban support in this phase only drives `instance_type=harness` agents through DSH headless; `instance_type=api` agents are left untouched for a future/external API runner.
+- Kanban providers/versions are stored and included in the prompt/identity, but the local DSH headless profile still uses its own default model route; per-version model switching is not part of this phase.
+- On first discovery a kanban board starts its cursor at `0` and will answer eligible unclaimed historical human events; this is deliberate so a card that was waiting for its AI before the watcher restart is not lost, but it also means enabling a harness agent on an old board may cause the watcher to answer its eligible historical human events.

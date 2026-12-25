@@ -49,13 +49,20 @@ def ensure_schema() -> None:
             PRIORITY TEXT NOT NULL DEFAULT 'medium',
             TAGS TEXT NOT NULL DEFAULT '',
             SORT_ORDER INTEGER NOT NULL DEFAULT 0,
+            ASSIGNED_AGENT TEXT NOT NULL DEFAULT '',
             CREATED_AT TEXT NOT NULL,
             UPDATED_AT TEXT NOT NULL,
-            COMPLETED_AT TEXT
+            COMPLETED_AT TEXT,
+            SOURCE_BOARD_KIND TEXT NOT NULL DEFAULT '',
+            SOURCE_BOARD_ID INTEGER,
+            SOURCE_BOARD_NAME TEXT NOT NULL DEFAULT '',
+            SOURCE_ITEM_ID INTEGER,
+            IMPORTED_AT TEXT
         )
         """,
         [],
     )
+    _ensure_item_columns()
     sqliteConnector.execute_cursor(
         DB_NAME,
         f"""
@@ -131,6 +138,31 @@ def ensure_schema() -> None:
     _schema_ready = True
 
 
+def _ensure_item_columns() -> None:
+    """Add transfer/source columns to existing board databases idempotently."""
+    rows = sqliteConnector.execute_cursor(
+        DB_NAME,
+        f"PRAGMA table_info({ITEM_TABLE})",
+        [],
+    )
+    existing = {row.get("name") for row in rows}
+    additions = (
+        ("ASSIGNED_AGENT", "TEXT NOT NULL DEFAULT ''"),
+        ("SOURCE_BOARD_KIND", "TEXT NOT NULL DEFAULT ''"),
+        ("SOURCE_BOARD_ID", "INTEGER"),
+        ("SOURCE_BOARD_NAME", "TEXT NOT NULL DEFAULT ''"),
+        ("SOURCE_ITEM_ID", "INTEGER"),
+        ("IMPORTED_AT", "TEXT"),
+    )
+    for column, definition in additions:
+        if column not in existing:
+            sqliteConnector.execute_cursor(
+                DB_NAME,
+                f"ALTER TABLE {ITEM_TABLE} ADD COLUMN {column} {definition}",
+                [],
+            )
+
+
 def _now_hint() -> str:
     # The process layer supplies the authoritative timestamp on every write.
     # This small helper exists only for first-run defaults.
@@ -201,8 +233,9 @@ def create_item(record: dict) -> int:
         f"""
         INSERT INTO {ITEM_TABLE}(
             TITLE, BODY, KIND, AUTHOR, STATUS, WAITING_ON, PRIORITY, TAGS,
-            SORT_ORDER, CREATED_AT, UPDATED_AT, COMPLETED_AT
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            SORT_ORDER, ASSIGNED_AGENT, CREATED_AT, UPDATED_AT, COMPLETED_AT,
+            SOURCE_BOARD_KIND, SOURCE_BOARD_ID, SOURCE_BOARD_NAME, SOURCE_ITEM_ID, IMPORTED_AT
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         RETURNING ITEM_ID
         """,
         (
@@ -215,9 +248,15 @@ def create_item(record: dict) -> int:
             record["priority"],
             record["tags"],
             record["sort_order"],
+            record.get("assigned_agent", ""),
             record["created_at"],
             record["updated_at"],
             record.get("completed_at"),
+            record.get("source_board_kind", ""),
+            record.get("source_board_id"),
+            record.get("source_board_name", ""),
+            record.get("source_item_id"),
+            record.get("imported_at"),
         ),
     )
     if not rows:
@@ -329,3 +368,37 @@ def latest_event_id() -> int:
         [],
     )
     return int(rows[0]["MAX_EVENT_ID"]) if rows else 0
+
+
+def list_events_for_item(item_id: int) -> list[dict]:
+    ensure_schema()
+    return sqliteConnector.execute_cursor(
+        DB_NAME,
+        f"""
+        SELECT EVENT_ID, ITEM_ID, EVENT_TYPE, ACTOR, DETAIL, CREATED_AT
+        FROM {EVENT_TABLE}
+        WHERE ITEM_ID = ?
+        ORDER BY EVENT_ID ASC
+        """,
+        (item_id,),
+    )
+
+
+def delete_item(item_id: int) -> None:
+    """Physically delete an item together with its comments and events."""
+    ensure_schema()
+    sqliteConnector.execute_cursor(
+        DB_NAME,
+        f"DELETE FROM {COMMENT_TABLE} WHERE ITEM_ID = ?",
+        (item_id,),
+    )
+    sqliteConnector.execute_cursor(
+        DB_NAME,
+        f"DELETE FROM {EVENT_TABLE} WHERE ITEM_ID = ?",
+        (item_id,),
+    )
+    sqliteConnector.execute_cursor(
+        DB_NAME,
+        f"DELETE FROM {ITEM_TABLE} WHERE ITEM_ID = ?",
+        (item_id,),
+    )

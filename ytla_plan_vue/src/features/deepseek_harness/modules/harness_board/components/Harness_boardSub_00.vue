@@ -32,6 +32,10 @@
           <i class="fa-solid fa-robot" aria-hidden="true"></i>
           {{ $t('deepseek_harness.modules.harness_board.side.home.protocol') }}
         </button>
+        <button type="button" class="side-button" @click="store.startTransfer()">
+          <i class="fa-solid fa-right-left" aria-hidden="true"></i>
+          {{ $t('deepseek_harness.modules.harness_board.side.home.transfer') }}
+        </button>
       </div>
 
       <section class="queue-section">
@@ -54,7 +58,7 @@
               <small>
                 {{ $t(`deepseek_harness.modules.harness_board.main.kinds.${item.kind}`) }}
                 ·
-                {{ $t(`deepseek_harness.modules.harness_board.main.authors.${item.author}`) }}
+                {{ authorName(item.author) }}
               </small>
             </span>
             <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
@@ -83,7 +87,7 @@
               <small>
                 {{ $t(`deepseek_harness.modules.harness_board.main.kinds.${item.kind}`) }}
                 ·
-                {{ $t(`deepseek_harness.modules.harness_board.main.authors.${item.author}`) }}
+                {{ authorName(item.author) }}
               </small>
             </span>
             <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
@@ -110,7 +114,7 @@
             <span class="queue-item__body">
               <strong>{{ item.title }}</strong>
               <small>
-                {{ $t('deepseek_harness.modules.harness_board.main.authors.deepseek_harness') }}
+                {{ authorName(item.author) }}
                 ·
                 {{ formatTime(item.created_at) }}
               </small>
@@ -155,6 +159,166 @@
       <div v-else-if="store.protocol" class="protocol-body">
         <MarkdownView :markdown="store.protocol.content" />
       </div>
+    </template>
+
+    <!-- Transfer -->
+    <template v-else-if="store.subMode === 'transfer'">
+      <div class="side-head">
+        <button type="button" class="back-button" @click="store.cancelTransfer()">
+          <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+          {{ $t('deepseek_harness.modules.harness_board.side.transfer.back') }}
+        </button>
+        <p class="side-head__eyebrow">{{ $t('deepseek_harness.modules.harness_board.side.transfer.eyebrow') }}</p>
+        <h2>{{ $t('deepseek_harness.modules.harness_board.side.transfer.title') }}</h2>
+        <p>{{ $t('deepseek_harness.modules.harness_board.side.transfer.subtitle') }}</p>
+      </div>
+
+      <div v-if="store.transferResult" class="transfer-result">
+        <h3>
+          <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+          {{ $t('deepseek_harness.modules.harness_board.side.transfer.result_title') }}
+        </h3>
+        <p>
+          {{ $t('deepseek_harness.modules.harness_board.side.transfer.result_summary', {
+            count: store.transferResult.count,
+            mode: store.transferResult.mode === 'move'
+              ? $t('deepseek_harness.modules.harness_board.side.transfer.move')
+              : $t('deepseek_harness.modules.harness_board.side.transfer.copy'),
+          }) }}
+        </p>
+        <p v-if="store.transferResult.downgraded_count" class="transfer-warning">
+          {{ $t('deepseek_harness.modules.harness_board.side.transfer.downgraded', {
+            count: store.transferResult.downgraded_count,
+          }) }}
+        </p>
+        <ul class="transfer-result__list">
+          <li v-for="entry in store.transferResult.items" :key="entry.target_item_id">
+            <strong>{{ entry.title }}</strong>
+            <small>#{{ entry.source_item_id }} → #{{ entry.target_item_id }}</small>
+          </li>
+        </ul>
+        <div class="home-actions">
+          <button type="button" class="side-button side-button--primary" @click="store.startHome()">
+            {{ $t('deepseek_harness.modules.harness_board.side.transfer.done') }}
+          </button>
+          <button type="button" class="side-button" @click="store.startTransfer()">
+            {{ $t('deepseek_harness.modules.harness_board.side.transfer.again') }}
+          </button>
+        </div>
+      </div>
+
+      <template v-else>
+        <div v-if="store.transferLoading" class="side-state">
+          <span class="spinner" aria-hidden="true"></span>
+          {{ $t('deepseek_harness.modules.harness_board.side.transfer.loading') }}
+        </div>
+        <template v-else>
+          <section class="queue-section">
+            <div class="queue-section__head">
+              <h3>{{ $t('deepseek_harness.modules.harness_board.side.transfer.items_title') }}</h3>
+              <span>{{ store.transferSelectedIds.length }} / {{ store.items.length }}</span>
+            </div>
+            <div v-if="store.items.length" class="transfer-items">
+              <label v-for="item in store.items" :key="item.item_id" class="transfer-item">
+                <input
+                  type="checkbox"
+                  :checked="store.transferSelectedIds.includes(item.item_id)"
+                  @change="store.toggleTransferItem(item.item_id)"
+                />
+                <span class="transfer-item__body">
+                  <strong>{{ item.title }}</strong>
+                  <small>
+                    #{{ item.item_id }} · {{ $t(`deepseek_harness.modules.harness_board.main.kinds.${item.kind}`) }}
+                    · {{ authorName(item.author) }}
+                    · {{ $t(`deepseek_harness.modules.harness_board.main.waiting.${item.waiting_on}`) }}
+                  </small>
+                </span>
+              </label>
+            </div>
+            <p v-else class="queue-empty">{{ $t('deepseek_harness.modules.harness_board.side.transfer.no_items') }}</p>
+          </section>
+
+          <section class="queue-section">
+            <div class="queue-section__head">
+              <h3>{{ $t('deepseek_harness.modules.harness_board.side.transfer.target_title') }}</h3>
+            </div>
+            <p v-if="!store.transferTargets.length" class="queue-empty">
+              {{ $t('deepseek_harness.modules.harness_board.side.transfer.no_targets') }}
+            </p>
+            <select
+              v-else
+              class="transfer-select"
+              :value="store.transferTargetKey"
+              @change="onTransferTargetChange"
+            >
+              <option
+                v-for="target in store.transferTargets"
+                :key="`${target.kind}:${target.board_id ?? 'harness'}`"
+                :value="target.kind === 'harness_board' ? 'harness_board' : `kanban:${target.board_id}`"
+              >
+                {{ target.name }}
+                <template v-if="target.kind === 'kanban' && target.plan_name && target.module_name">
+                  · {{ $t('deepseek_harness.modules.harness_board.side.transfer.location', {
+                    plan: target.plan_name,
+                    module: target.module_name,
+                  }) }}
+                </template>
+                · {{ target.scope_display || $t('deepseek_harness.modules.harness_board.side.transfer.generic_scope') }} · {{ target.item_count }}
+              </option>
+            </select>
+          </section>
+
+          <section class="queue-section">
+            <div class="queue-section__head">
+              <h3>{{ $t('deepseek_harness.modules.harness_board.side.transfer.mode_title') }}</h3>
+            </div>
+            <label class="side-check">
+              <input
+                type="radio"
+                name="harness-transfer-mode"
+                value="copy"
+                :checked="store.transferMode === 'copy'"
+                @change="store.setTransferMode('copy')"
+              />
+              <span>
+                {{ $t('deepseek_harness.modules.harness_board.side.transfer.copy') }}
+                <small>{{ $t('deepseek_harness.modules.harness_board.side.transfer.copy_hint') }}</small>
+              </span>
+            </label>
+            <label class="side-check">
+              <input
+                type="radio"
+                name="harness-transfer-mode"
+                value="move"
+                :checked="store.transferMode === 'move'"
+                @change="store.setTransferMode('move')"
+              />
+              <span>
+                {{ $t('deepseek_harness.modules.harness_board.side.transfer.move') }}
+                <small>{{ $t('deepseek_harness.modules.harness_board.side.transfer.move_hint') }}</small>
+              </span>
+            </label>
+          </section>
+
+          <div v-if="store.transferError" class="side-alert side-alert--error">{{ store.transferError }}</div>
+          <div class="home-actions">
+            <button
+              type="button"
+              class="side-button side-button--primary"
+              :disabled="store.transferBusy || !store.transferSelectedIds.length || !store.transferTargetKey"
+              @click="store.submitTransfer()"
+            >
+              <i class="fa-solid" :class="store.transferBusy ? 'fa-spinner fa-spin' : 'fa-right-left'" aria-hidden="true"></i>
+              {{ store.transferBusy
+                ? $t('deepseek_harness.modules.harness_board.side.transfer.submitting')
+                : $t('deepseek_harness.modules.harness_board.side.transfer.submit') }}
+            </button>
+            <button type="button" class="side-button" @click="store.cancelTransfer()">
+              {{ $t('deepseek_harness.modules.harness_board.side.form.cancel') }}
+            </button>
+          </div>
+        </template>
+      </template>
     </template>
 
     <!-- New / edit form -->
@@ -263,6 +427,15 @@
             v-if="store.selectedItem"
             type="button"
             class="side-button side-button--small"
+            @click="store.startTransfer([store.selectedItem.item_id])"
+          >
+            <i class="fa-solid fa-right-left" aria-hidden="true"></i>
+            {{ $t('deepseek_harness.modules.harness_board.side.detail.transfer') }}
+          </button>
+          <button
+            v-if="store.selectedItem"
+            type="button"
+            class="side-button side-button--small"
             @click="store.startEdit()"
           >
             <i class="fa-solid fa-pen" aria-hidden="true"></i>
@@ -287,8 +460,8 @@
           <div class="detail-badges">
             <span class="detail-badge kind-badge">{{ $t(`deepseek_harness.modules.harness_board.main.kinds.${store.selectedItem.kind}`) }}</span>
             <span class="detail-badge">{{ $t(`deepseek_harness.modules.harness_board.main.priorities.${store.selectedItem.priority}`) }}</span>
-            <span class="detail-badge" :class="{ 'is-agent': store.selectedItem.author === 'deepseek_harness' }">
-              {{ $t(`deepseek_harness.modules.harness_board.main.authors.${store.selectedItem.author}`) }}
+            <span class="detail-badge" :class="{ 'is-agent': store.selectedItem.author !== 'human' }">
+              {{ authorName(store.selectedItem.author) }}
             </span>
           </div>
           <h2>{{ store.selectedItem.title }}</h2>
@@ -320,6 +493,15 @@
           <span v-for="tag in tagsOf(store.selectedItem.tags)" :key="tag">{{ tag }}</span>
         </div>
 
+        <div v-if="store.selectedItem.source_board_kind" class="source-box">
+          <strong>{{ $t('deepseek_harness.modules.harness_board.side.detail.source_title') }}</strong>
+          <span>
+            {{ store.selectedItem.source_board_name || store.selectedItem.source_board_kind }}
+            #{{ store.selectedItem.source_item_id }}
+            · {{ formatTime(store.selectedItem.imported_at) }}
+          </span>
+        </div>
+
         <section class="detail-body">
           <MarkdownView v-if="store.selectedItem.body" :markdown="store.selectedItem.body" />
           <p v-else class="muted">{{ $t('deepseek_harness.modules.harness_board.side.detail.no_body') }}</p>
@@ -336,12 +518,12 @@
               v-for="comment in store.selectedItem.comments"
               :key="comment.comment_id"
               class="comment"
-              :class="{ 'comment--agent': comment.author === 'deepseek_harness' }"
+              :class="{ 'comment--agent': comment.author !== 'human' }"
             >
               <div class="comment__head">
                 <span class="comment__author">
-                  <i class="fa-solid" :class="comment.author === 'deepseek_harness' ? 'fa-microchip' : 'fa-user'" aria-hidden="true"></i>
-                  {{ $t(`deepseek_harness.modules.harness_board.main.authors.${comment.author}`) }}
+                  <i class="fa-solid" :class="comment.author === 'human' ? 'fa-user' : 'fa-microchip'" aria-hidden="true"></i>
+                  {{ authorName(comment.author) }}
                 </span>
                 <time>{{ formatTime(comment.created_at) }}</time>
               </div>
@@ -384,19 +566,29 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useHarnessBoardStore } from '@/features/deepseek_harness/modules/harness_board/stores/harnessBoardStore.ts'
 import type { BoardStatus } from '@/features/deepseek_harness/modules/harness_board/definitions/harnessBoardTypes.ts'
 import { formatBoardTime, parseBoardTags } from '@/features/deepseek_harness/modules/harness_board/utils/boardFormat.ts'
 import MarkdownView from '@/features/deepseek_harness/modules/harness_guide/components/MarkdownView.vue'
 
 const store = useHarnessBoardStore()
+const { t } = useI18n()
+
+function authorName(author: string): string {
+  if (author === 'human') return t('deepseek_harness.modules.harness_board.main.authors.human')
+  if (author === 'deepseek_harness') {
+    return t('deepseek_harness.modules.harness_board.main.authors.deepseek_harness')
+  }
+  return author
+}
 
 const replyText = ref('')
 const notifyAgent = ref(true)
 
 const sortedLanes = computed(() => [...store.lanes].sort((left, right) => left.order - right.order))
 
-function formatTime(value: string): string {
+function formatTime(value: string | null | undefined): string {
   return formatBoardTime(value)
 }
 
@@ -413,6 +605,11 @@ function handleStatusChange(event: Event) {
   if (store.selectedItemId !== null) {
     void store.moveItem(store.selectedItemId, status)
   }
+}
+
+function onTransferTargetChange(event: Event) {
+  const target = event.target as HTMLSelectElement | null
+  if (target) store.setTransferTarget(target.value)
 }
 
 async function submitReply() {
@@ -1088,5 +1285,121 @@ onMounted(() => {
   .comment--agent {
     background: color-mix(in srgb, #5b431f 40%, var(--color-background));
   }
+}
+
+.source-box {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.55rem;
+  border: 1px dashed var(--side-line);
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, #f3dfba 22%, var(--color-background));
+
+  strong {
+    color: #8b5a0a;
+    font-size: 0.62rem;
+  }
+
+  span {
+    color: var(--side-muted);
+    font-size: 0.62rem;
+    line-height: 1.45;
+  }
+}
+
+.transfer-items {
+  display: grid;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+}
+
+.transfer-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  padding: 0.45rem 0.5rem;
+  border: 1px solid var(--side-line);
+  border-radius: 0.5rem;
+  cursor: pointer;
+
+  input {
+    margin-top: 0.2rem;
+    accent-color: var(--side-accent);
+  }
+
+  &__body {
+    display: grid;
+    gap: 0.12rem;
+    min-width: 0;
+
+    strong {
+      color: var(--color-heading);
+      font-size: 0.68rem;
+    }
+
+    small {
+      color: var(--side-muted);
+      font-size: 0.58rem;
+    }
+  }
+}
+
+.transfer-select {
+  width: 100%;
+  padding: 0.45rem 0.5rem;
+  border: 1px solid var(--side-line);
+  border-radius: 0.45rem;
+  color: var(--color-text);
+  background: var(--color-background);
+  font: inherit;
+  font-size: 0.68rem;
+}
+
+.transfer-result {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.65rem;
+  border: 1px solid rgb(52 150 108 / 30%);
+  border-radius: 0.6rem;
+  background: rgb(52 150 108 / 7%);
+  margin-bottom: 0.6rem;
+
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0;
+    color: #1f7a52;
+    font-size: 0.8rem;
+  }
+
+  p {
+    margin: 0;
+    font-size: 0.68rem;
+    line-height: 1.55;
+  }
+
+  &__list {
+    margin: 0;
+    padding-left: 1rem;
+    display: grid;
+    gap: 0.3rem;
+
+    li {
+      font-size: 0.64rem;
+      line-height: 1.45;
+    }
+
+    small {
+      display: block;
+      color: var(--side-muted);
+      font-size: 0.58rem;
+    }
+  }
+}
+
+.transfer-warning {
+  color: #8b5a0a;
 }
 </style>

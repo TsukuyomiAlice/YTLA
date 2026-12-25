@@ -171,15 +171,21 @@
               <div v-if="item.tags" class="card__tags">
                 <span v-for="tag in tagsOf(item.tags)" :key="tag">{{ tag }}</span>
               </div>
+              <div v-if="item.source_board_kind" class="card__source">
+                <i class="fa-solid fa-right-left" aria-hidden="true"></i>
+                {{ $t('deepseek_harness.modules.harness_board.main.source_from', {
+                  name: item.source_board_name || item.source_board_kind,
+                }) }}
+              </div>
 
               <div class="card__meta">
-                <span class="author-badge" :class="{ 'is-agent': item.author === 'deepseek_harness' }">
+                <span class="author-badge" :class="{ 'is-agent': item.author !== 'human' }">
                   <i
                     class="fa-solid"
-                    :class="item.author === 'deepseek_harness' ? 'fa-microchip' : 'fa-user'"
+                    :class="item.author === 'human' ? 'fa-user' : 'fa-microchip'"
                     aria-hidden="true"
                   ></i>
-                  {{ $t(`deepseek_harness.modules.harness_board.main.authors.${item.author}`) }}
+                  {{ authorName(item.author) }}
                 </span>
                 <span class="meta-item">
                   <i class="fa-regular fa-message" aria-hidden="true"></i>
@@ -206,6 +212,7 @@
 
 <script setup lang="ts">
 import { computed, onActivated, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useHarnessBoardStore } from '@/features/deepseek_harness/modules/harness_board/stores/harnessBoardStore.ts'
 import type {
   BoardFilter,
@@ -216,6 +223,15 @@ import { formatBoardTime, parseBoardTags } from '@/features/deepseek_harness/mod
 import ReturnToPlanDashboardButton from '@/features/planManage/modules/_type/ui/ReturnToPlanDashboardButton.vue'
 
 const store = useHarnessBoardStore()
+const { t } = useI18n()
+
+function authorName(author: string): string {
+  if (author === 'human') return t('deepseek_harness.modules.harness_board.main.authors.human')
+  if (author === 'deepseek_harness') {
+    return t('deepseek_harness.modules.harness_board.main.authors.deepseek_harness')
+  }
+  return author
+}
 
 const filterOptions: Array<{ key: BoardFilter; labelKey: string }> = [
   { key: 'all', labelKey: 'deepseek_harness.modules.harness_board.main.filters.all' },
@@ -800,6 +816,18 @@ onActivated(load)
       background: color-mix(in srgb, #c7f0ec 68%, transparent);
       font-size: 0.56rem;
     }
+  }
+
+  &__source {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    margin-top: 0.45rem;
+    padding: 0.15rem 0.4rem;
+    border-radius: 0.35rem;
+    color: #7a5710;
+    background: rgb(212 154 50 / 12%);
+    font-size: 0.58rem;
   }
 
   &__meta {

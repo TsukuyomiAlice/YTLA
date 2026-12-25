@@ -97,4 +97,11 @@ EVENT_TYPES = [
     "item_updated",
     "item_moved",
     "comment_added",
+    "item_assigned",
+    "item_transferred",
+    "waiting_downgraded",
 ]
+
+# Authors are no longer limited to the two built-in identities: kanban transfer
+# can carry AI-authored items/comments from other configured AI identities.
+AUTHOR_PATTERN = r"^[A-Za-z][A-Za-z0-9_.-]{0,63}$"

@@ -6,6 +6,7 @@ share one database and one board. See utils/config_database_sqlite.py.
 """
 
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -106,10 +107,16 @@ def _normalize_item(row: dict) -> dict:
         "priority": row.get("PRIORITY", const.DEFAULT_PRIORITY),
         "tags": row.get("TAGS", ""),
         "sort_order": row.get("SORT_ORDER", 0),
+        "assigned_agent": row.get("ASSIGNED_AGENT", ""),
         "created_at": row.get("CREATED_AT"),
         "updated_at": row.get("UPDATED_AT"),
         "completed_at": row.get("COMPLETED_AT"),
         "comment_count": row.get("COMMENT_COUNT", 0),
+        "source_board_kind": row.get("SOURCE_BOARD_KIND", ""),
+        "source_board_id": row.get("SOURCE_BOARD_ID"),
+        "source_board_name": row.get("SOURCE_BOARD_NAME", ""),
+        "source_item_id": row.get("SOURCE_ITEM_ID"),
+        "imported_at": row.get("IMPORTED_AT"),
     }
 
 
@@ -123,11 +130,24 @@ def _normalize_comment(row: dict) -> dict:
     }
 
 
+_AUTHOR_PATTERN = re.compile(const.AUTHOR_PATTERN)
+
+
+def _is_valid_author(value) -> bool:
+    if not isinstance(value, str):
+        return False
+    if value in const.AUTHORS:
+        return True
+    return bool(_AUTHOR_PATTERN.match(value))
+
+
 def _actor(value, default: str = "human") -> str:
     if value is None or value == "":
         return default
-    if not isinstance(value, str) or value not in const.AUTHORS:
-        raise BoardValidationError(f"actor 必须是 {', '.join(const.AUTHORS)} 之一")
+    if not _is_valid_author(value):
+        raise BoardValidationError(
+            "actor 必须是 human、deepseek_harness 或合法的 AI 身份标识"
+        )
     return value
 
 
@@ -182,6 +202,9 @@ def _item_with_comments(item_id: int) -> dict:
         _normalize_comment(comment) for comment in dao.list_comments(item_id)
     ]
     item["comment_count"] = len(item["comments"])
+    item["events"] = [
+        _normalize_event(event) for event in dao.list_events_for_item(item_id)
+    ]
     return item
 
 
@@ -590,3 +613,188 @@ def get_protocol() -> dict:
         "format": "markdown",
         "content": path.read_text(encoding="utf-8"),
     }
+
+
+# ---------------------------------------------------------------------------
+# Cross-board transfer support
+# ---------------------------------------------------------------------------
+
+def _event_detail(value) -> dict:
+    if isinstance(value, dict):
+        return dict(value)
+    try:
+        parsed = json.loads(value or "{}")
+    except (TypeError, ValueError):
+        return {"raw": value}
+    return parsed if isinstance(parsed, dict) else {"raw": parsed}
+
+
+def export_items(item_ids) -> list[dict]:
+    """Return full item snapshots (comments + event history) for transfer."""
+    if not isinstance(item_ids, (list, tuple)) or not item_ids:
+        raise BoardValidationError("item_ids 必须是非空数组")
+    ids = []
+    for raw in item_ids:
+        item_id = _item_id(raw)
+        if item_id not in ids:
+            ids.append(item_id)
+    exported = []
+    for item_id in ids:
+        row = dao.get_item(item_id)
+        if not row:
+            raise BoardNotFoundError(f"看板条目不存在：{item_id}")
+        item = _normalize_item(row)
+        comments = [
+            {
+                "author": comment.get("AUTHOR", "human"),
+                "body": comment.get("BODY", ""),
+                "created_at": comment.get("CREATED_AT"),
+                "source_comment_id": comment.get("COMMENT_ID"),
+            }
+            for comment in dao.list_comments(item_id)
+        ]
+        events = []
+        for event_row in dao.list_events_for_item(item_id):
+            events.append({
+                "event_type": event_row.get("EVENT_TYPE"),
+                "actor": event_row.get("ACTOR"),
+                "detail": _event_detail(event_row.get("DETAIL")),
+                "created_at": event_row.get("CREATED_AT"),
+            })
+        exported.append({**item, "item_id": item_id, "comments": comments, "events": events})
+    return exported
+
+
+def import_items_from_transfer(items, source_meta: dict, target_descriptor: dict | None = None,
+                               mode: str = "copy", actor: str = "human",
+                               now: str | None = None, batch_id: str = "",
+                               downgrade_waiting: bool = False) -> list[dict]:
+    """Import exported items into the Harness Board preserving full content."""
+    if not isinstance(items, (list, tuple)):
+        raise BoardValidationError("items 必须是数组")
+    now = now or _now()
+    actor = _actor(actor)
+    source_meta = source_meta or {}
+    target_descriptor = target_descriptor or {
+        "kind": "harness_board", "board_id": None, "name": const.BOARD_NAME,
+    }
+    results = []
+    for item in items:
+        waiting_before = item.get("waiting_on", "none")
+        waiting_after = "none" if downgrade_waiting else waiting_before
+        title = _text(item.get("title"), "title", 160, required=True)
+        body = _text(item.get("body"), "body", 40000)
+        kind = _enum(item.get("kind"), "kind", const.KIND_KEYS, const.DEFAULT_KIND)
+        priority = _enum(
+            item.get("priority"), "priority", const.PRIORITY_KEYS, const.DEFAULT_PRIORITY
+        )
+        status = _enum(item.get("status"), "status", const.STATUS_KEYS, const.DEFAULT_STATUS)
+        tags = _tags(item.get("tags"))
+        author = _actor(item.get("author"), "human")
+        assigned_agent = _text(item.get("assigned_agent"), "assigned_agent", 64)
+        created_at = item.get("created_at") or now
+        updated_at = item.get("updated_at") or now
+        completed_at = item.get("completed_at")
+        sort_order = item.get("sort_order", 0)
+        try:
+            sort_order = int(sort_order)
+        except (TypeError, ValueError):
+            sort_order = 0
+        record = {
+            "title": title,
+            "body": body,
+            "kind": kind,
+            "author": author,
+            "status": status,
+            "waiting_on": waiting_after,
+            "priority": priority,
+            "tags": tags,
+            "sort_order": sort_order,
+            "assigned_agent": assigned_agent,
+            "created_at": created_at,
+            "updated_at": updated_at,
+            "completed_at": completed_at,
+            "source_board_kind": source_meta.get("kind", ""),
+            "source_board_id": source_meta.get("board_id"),
+            "source_board_name": source_meta.get("name", ""),
+            "source_item_id": item.get("item_id"),
+            "imported_at": now,
+        }
+        target_item_id = dao.create_item(record)
+        for comment in item.get("comments") or []:
+            dao.add_comment(
+                target_item_id,
+                _actor(comment.get("author"), "human"),
+                comment.get("body", ""),
+                comment.get("created_at") or now,
+            )
+        for event in item.get("events") or []:
+            detail = _event_detail(event.get("detail"))
+            detail["imported_from_transfer"] = True
+            detail["source_board_kind"] = source_meta.get("kind", "")
+            detail["source_board_name"] = source_meta.get("name", "")
+            detail["source_item_id"] = item.get("item_id")
+            event_type = event.get("event_type")
+            if event_type not in const.EVENT_TYPES:
+                event_type = "item_updated"
+            dao.add_event(
+                target_item_id,
+                event_type,
+                _actor(event.get("actor"), "human"),
+                json.dumps(detail, ensure_ascii=False),
+                event.get("created_at") or now,
+            )
+        _record_event(
+            target_item_id,
+            "item_transferred",
+            actor,
+            {
+                "mode": mode,
+                "batch_id": batch_id,
+                "source": source_meta,
+                "source_item_id": item.get("item_id"),
+                "target": target_descriptor,
+                "waiting_on_before": waiting_before,
+                "waiting_on_after": waiting_after,
+                "downgraded": bool(downgrade_waiting),
+            },
+            now,
+        )
+        if downgrade_waiting:
+            _record_event(
+                target_item_id,
+                "waiting_downgraded",
+                actor,
+                {
+                    "from": "agent",
+                    "to": "none",
+                    "reason": "no_matching_ai",
+                    "assigned_agent": assigned_agent,
+                    "source_item_id": item.get("item_id"),
+                    "batch_id": batch_id,
+                },
+                now,
+            )
+        results.append({
+            "item_id": target_item_id,
+            "target_item_id": target_item_id,
+            "title": title,
+            "waiting_on_before": waiting_before,
+            "waiting_on_after": waiting_after,
+            "downgraded": bool(downgrade_waiting),
+        })
+    return results
+
+
+def remove_items_for_transfer(item_ids) -> int:
+    """Delete moved-out source items (comments and events included)."""
+    if not isinstance(item_ids, (list, tuple)) or not item_ids:
+        raise BoardValidationError("item_ids 必须是非空数组")
+    removed = 0
+    for raw in item_ids:
+        item_id = _item_id(raw)
+        if not dao.get_item(item_id):
+            raise BoardNotFoundError(f"看板条目不存在：{item_id}")
+        dao.delete_item(item_id)
+        removed += 1
+    return removed

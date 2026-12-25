@@ -24,6 +24,7 @@
       "ideas": "DeepSeek 想法"
     },
     "search_placeholder": "搜索标题、正文或标签",
+    "source_from": "来自 {name}",
     "refresh": "刷新看板",
     "protocol": "Agent 协议",
     "new": "新建条目",
@@ -78,6 +79,7 @@
       "subtitle": "看板把“读需求、回应、提想法”变成可查询的状态。这里也可以自己检查队列。",
       "new": "新建条目",
       "protocol": "Agent 协议",
+      "transfer": "转移到其它看板",
       "queues": {
         "agent": {
           "title": "等待 DeepSeek",
@@ -130,6 +132,8 @@
     "detail": {
       "back": "返回看板",
       "edit": "编辑",
+      "transfer": "迁移",
+      "source_title": "条目来源",
       "loading": "正在读取条目...",
       "updated": "更新于 {time}",
       "move_label": "状态",
@@ -141,6 +145,31 @@
       "notify_agent": "回复后交给 DeepSeek 继续处理",
       "send": "发送回应",
       "sending": "发送中..."
+    },
+    "transfer": {
+      "back": "返回",
+      "eyebrow": "Transfer Items",
+      "title": "转移到其它看板",
+      "subtitle": "把 Harness Board 的条目复制或移动到任意 agile/kanban 看板（可按 board 跨 Plan）。完整携带条目字段、评论、事件历史、原始时间和作者。",
+      "result_title": "迁移完成",
+      "result_summary": "已{mode} {count} 条数据",
+      "downgraded": "有 {count} 条数据因目标看板缺少对应 AI，等待方已降级为“无”。",
+      "done": "返回看板",
+      "again": "继续迁移",
+      "loading": "正在加载可迁移看板...",
+      "items_title": "选择要迁移的条目",
+      "no_items": "当前看板没有可迁移的条目",
+      "target_title": "目标看板（agile/kanban）",
+      "no_targets": "没有可用的目标看板，请先在任意 Plan 中添加并初始化一个 agile/kanban 模组。",
+      "generic_scope": "通用",
+      "location": "{plan} / {module}",
+      "mode_title": "迁移方式",
+      "copy": "复制",
+      "copy_hint": "源看板和目标看板都保留该条目",
+      "move": "移动",
+      "move_hint": "从源看板移除该条目，并保留迁移审计记录",
+      "submit": "执行迁移",
+      "submitting": "迁移中..."
     }
   }
 }

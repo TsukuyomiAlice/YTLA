@@ -9,12 +9,14 @@ import type {
   BoardProtocol,
   BoardStatus,
   BoardFilter,
+  BoardTransferResult,
+  BoardTransferTarget,
 } from '@/features/deepseek_harness/modules/harness_board/definitions/harnessBoardTypes.ts'
 
 const API_BASE = import.meta.env.VITE_API_BASE
 const boardService = new HarnessBoardService(API_BASE)
 
-type SubMode = 'home' | 'detail' | 'new' | 'edit' | 'protocol'
+type SubMode = 'home' | 'detail' | 'new' | 'edit' | 'protocol' | 'transfer'
 
 function emptyForm(): BoardForm {
   return {
@@ -68,6 +70,14 @@ export const useHarnessBoardStore = defineStore('harnessBoard', {
     protocol: null as BoardProtocol | null,
     protocolLoading: false,
     protocolError: null as string | null,
+    transferTargets: [] as BoardTransferTarget[],
+    transferLoading: false,
+    transferSelectedIds: [] as number[],
+    transferTargetKey: '',
+    transferMode: 'copy' as 'copy' | 'move',
+    transferBusy: false,
+    transferError: null as string | null,
+    transferResult: null as BoardTransferResult | null,
   }),
 
   getters: {
@@ -228,6 +238,8 @@ export const useHarnessBoardStore = defineStore('harnessBoard', {
       this.selectedItem = null
       this.detailError = null
       this.saveError = null
+      this.transferError = null
+      this.transferResult = null
       this.subMode = 'home'
     },
 
@@ -356,6 +368,107 @@ export const useHarnessBoardStore = defineStore('harnessBoard', {
     },
 
     cancelProtocol() {
+      this.subMode = 'home'
+    },
+
+    async loadTransferTargets() {
+      this.transferLoading = true
+      this.transferError = null
+      try {
+        const targets = await boardService.getTransferTargets()
+        const seen = new Set<string>()
+        this.transferTargets = targets.filter((target) => {
+          const key =
+            target.kind === 'harness_board' ? 'harness_board' : `kanban:${target.board_id}`
+          if (!target.initialized || target.is_source || seen.has(key)) return false
+          seen.add(key)
+          return true
+        })
+        if (
+          !this.transferTargets.some(
+            (target) =>
+              (target.kind === 'harness_board' ? 'harness_board' : `kanban:${target.board_id}`) ===
+              this.transferTargetKey,
+          )
+        ) {
+          const first = this.transferTargets[0]
+          this.transferTargetKey = first
+            ? first.kind === 'harness_board'
+              ? 'harness_board'
+              : `kanban:${first.board_id}`
+            : ''
+        }
+      } catch (error) {
+        this.transferError = this.errorMessage(error, '加载迁移目标失败')
+      } finally {
+        this.transferLoading = false
+      }
+    },
+
+    async startTransfer(itemIds?: number[]) {
+      this.transferResult = null
+      this.transferError = null
+      this.transferSelectedIds = itemIds && itemIds.length ? [...new Set(itemIds)] : []
+      this.selectedItemId = null
+      this.selectedItem = null
+      this.subMode = 'transfer'
+      await this.loadTransferTargets()
+    },
+
+    toggleTransferItem(itemId: number) {
+      if (this.transferSelectedIds.includes(itemId)) {
+        this.transferSelectedIds = this.transferSelectedIds.filter((id) => id !== itemId)
+      } else {
+        this.transferSelectedIds = [...this.transferSelectedIds, itemId]
+      }
+    },
+
+    setTransferTarget(key: string) {
+      this.transferTargetKey = key
+    },
+
+    setTransferMode(mode: 'copy' | 'move') {
+      this.transferMode = mode
+    },
+
+    async submitTransfer(): Promise<boolean> {
+      if (this.transferBusy) return false
+      this.transferError = null
+      if (!this.transferSelectedIds.length) {
+        this.transferError = '请至少选择一条要迁移的数据'
+        return false
+      }
+      if (!this.transferTargetKey) {
+        this.transferError = '请选择目标看板'
+        return false
+      }
+      const target = this.transferTargetKey === 'harness_board'
+        ? { kind: 'harness_board' as const }
+        : {
+            kind: 'kanban' as const,
+            board_id: Number(this.transferTargetKey.split(':')[1]),
+          }
+      this.transferBusy = true
+      try {
+        this.transferResult = await boardService.transferItems({
+          item_ids: [...this.transferSelectedIds],
+          target,
+          mode: this.transferMode,
+        })
+        this.transferSelectedIds = []
+        await this.fetchBoard(false)
+        return true
+      } catch (error) {
+        this.transferError = this.errorMessage(error, '迁移失败')
+        return false
+      } finally {
+        this.transferBusy = false
+      }
+    },
+
+    cancelTransfer() {
+      this.transferError = null
+      this.transferResult = null
       this.subMode = 'home'
     },
   },

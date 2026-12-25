@@ -6,6 +6,11 @@ feed, decides whether a human update should produce a read-only reply or an
 executed task, runs DSH headless for the thinking, and writes the result back
 through the normal board API.
 
+It also polls configured ``agile/kanban`` boards and runs the same reply /
+execute flow on behalf of each board's enabled harness-type AI agents. Kanban
+boards keep per-board event cursors and recovery state in the watcher state
+file; pure API agents are left to the external API runner and are skipped here.
+
 It also runs one daily idea phase (Asia/Shanghai, after 09:00): DSH reads the
 repository in read-only mode and returns up to three structured ideas, which the
 watcher validates and creates through the normal board API. The daily quota is
@@ -82,6 +87,7 @@ WATCHER_MARKER_PATTERN = re.compile(
 IDEA_CONTEXT_RECENT_LIMIT = 15
 IDEA_CONTEXT_PENDING_LIMIT = 15
 IDEA_CONTEXT_TITLE_LIMIT = 80
+KANBAN_HARNESS_INSTANCE_TYPE = 'harness'
 # Asia/Shanghai is UTC+8 all year round (no daylight saving time).
 IDEA_TIMEZONE = timezone(timedelta(hours=8))
 IDEA_CATEGORIES = ('framework', 'collaboration', 'feature')
@@ -226,7 +232,12 @@ def _parse_watcher_marker(body: str) -> dict | None:
     }
 
 
-def find_watcher_marker(item: dict, event_ids, fingerprint: str) -> dict | None:
+def find_watcher_marker(
+    item: dict,
+    event_ids,
+    fingerprint: str,
+    author: str = 'deepseek_harness',
+) -> dict | None:
     target_ids = sorted({
         event_id for event_id in (_event_id_int({'event_id': raw}) for raw in event_ids)
         if event_id is not None
@@ -237,7 +248,7 @@ def find_watcher_marker(item: dict, event_ids, fingerprint: str) -> dict | None:
     for comment in comments:
         if not isinstance(comment, dict):
             continue
-        if comment.get('author') != 'deepseek_harness':
+        if comment.get('author') != author:
             continue
         marker = _parse_watcher_marker(comment.get('body') or '')
         if (
@@ -374,6 +385,37 @@ def inflight_age_seconds(inflight: dict, now: datetime | None = None) -> float |
         return None
     current = now.astimezone(timezone.utc) if now else datetime.now(timezone.utc)
     return max(0.0, (current - started).total_seconds())
+
+
+def _merge_processed_records(
+    existing: list[dict],
+    records: list[dict],
+) -> list[dict]:
+    if not records:
+        return existing[-PROCESSED_EVENT_HISTORY_LIMIT:]
+    new_ids = {
+        event_id for event_id in (_event_id_int(record) for record in records)
+        if event_id is not None
+    }
+    merged = [
+        entry for entry in existing
+        if _event_id_int(entry) not in new_ids
+    ]
+    merged.extend(records)
+    return merged[-PROCESSED_EVENT_HISTORY_LIMIT:]
+
+
+def _processed_event_ids_from_records(entries: list[dict]) -> set[int]:
+    event_ids = set()
+    for entry in entries:
+        event_id = _event_id_int(entry)
+        if event_id is not None:
+            event_ids.add(event_id)
+    return event_ids
+
+
+def _kanban_board_key(plan_id, module_id) -> str:
+    return f'{int(plan_id)}:{int(module_id)}'
 
 
 def setup_logging(log_path: Path) -> None:
@@ -514,6 +556,83 @@ class BoardApi:
             payload=payload,
         )['data']['item']
 
+    # -- agile/kanban -----------------------------------------------------
+
+    def kanban_boards(self) -> list[dict]:
+        data = self._request('/agile/kanban/boards')['data']
+        boards = data.get('boards') if isinstance(data, dict) else None
+        return boards if isinstance(boards, list) else []
+
+    def kanban_agent_events(
+        self,
+        plan_id: int,
+        module_id: int,
+        after: int,
+        limit: int,
+        agent_identity: str | None = None,
+    ) -> dict:
+        params = {
+            'plan_id': plan_id,
+            'module_id': module_id,
+            'after': after,
+            'limit': limit,
+        }
+        if agent_identity:
+            params['agent_identity'] = agent_identity
+        query = urllib.parse.urlencode(params)
+        return self._request(f'/agile/kanban/agent/events?{query}')['data']
+
+    def kanban_item(self, plan_id: int, module_id: int, item_id: int) -> dict:
+        query = urllib.parse.urlencode({
+            'plan_id': plan_id,
+            'module_id': module_id,
+        })
+        return self._request(f'/agile/kanban/items/{item_id}?{query}')['data']['item']
+
+    def kanban_claim(
+        self,
+        plan_id: int,
+        module_id: int,
+        event_id: int,
+        agent_identity: str,
+    ) -> dict:
+        return self._request(
+            '/agile/kanban/agent/claim',
+            method='POST',
+            payload={
+                'plan_id': plan_id,
+                'module_id': module_id,
+                'event_id': event_id,
+                'agent_identity': agent_identity,
+            },
+        )['data']
+
+    def kanban_respond(
+        self,
+        plan_id: int,
+        module_id: int,
+        item_id: int,
+        message: str,
+        status: str,
+        agent_identity: str,
+        event_id: int | None = None,
+    ) -> dict:
+        payload = {
+            'plan_id': plan_id,
+            'module_id': module_id,
+            'item_id': item_id,
+            'message': message,
+            'status': status,
+            'agent_identity': agent_identity,
+        }
+        if event_id not in (None, ''):
+            payload['event_id'] = event_id
+        return self._request(
+            '/agile/kanban/agent/respond',
+            method='POST',
+            payload=payload,
+        )['data']
+
 
 class WatcherState:
     def __init__(self, path: Path, dry_run: bool = False):
@@ -548,6 +667,11 @@ class WatcherState:
         elif not isinstance(self.data['processed_events'], list):
             LOGGER.warning('状态文件中的 processed_events 格式异常，已重置为空数组')
             self.data['processed_events'] = []
+        if 'kanban_boards' not in self.data:
+            self.data['kanban_boards'] = {}
+        elif not isinstance(self.data['kanban_boards'], dict):
+            LOGGER.warning('状态文件中的 kanban_boards 格式异常，已重置为空对象')
+            self.data['kanban_boards'] = {}
 
     def inflight_event(self) -> dict | None:
         value = self.data.get('inflight_event')
@@ -576,16 +700,84 @@ class WatcherState:
     def record_processed_events(self, records: list[dict]) -> None:
         if not records:
             return
-        new_ids = {
-            event_id for event_id in (_event_id_int(record) for record in records)
-            if event_id is not None
-        }
-        merged = [
-            entry for entry in self.processed_events()
-            if _event_id_int(entry) not in new_ids
-        ]
-        merged.extend(records)
-        self.data['processed_events'] = merged[-PROCESSED_EVENT_HISTORY_LIMIT:]
+        self.data['processed_events'] = _merge_processed_records(
+            self.processed_events(), records
+        )
+
+    # -- per-board agile/kanban state -------------------------------------
+
+    def kanban_board_state(self, plan_id, module_id) -> dict:
+        boards = self.data.get('kanban_boards')
+        if not isinstance(boards, dict):
+            boards = {}
+            self.data['kanban_boards'] = boards
+        key = _kanban_board_key(plan_id, module_id)
+        bucket = boards.get(key)
+        if not isinstance(bucket, dict):
+            bucket = {}
+            boards[key] = bucket
+        cursor = bucket.get('cursor')
+        if isinstance(cursor, bool) or not isinstance(cursor, int) or cursor < 0:
+            if cursor is not None and cursor != 0:
+                LOGGER.warning(
+                    '状态文件中的 kanban 游标格式异常，已重置为 0：%s', key
+                )
+            bucket['cursor'] = 0
+        inflight = bucket.get('inflight_event')
+        if inflight is not None and not isinstance(inflight, dict):
+            LOGGER.warning(
+                '状态文件中的 kanban inflight_event 格式异常，已重置为 None：%s', key
+            )
+            bucket['inflight_event'] = None
+        elif 'inflight_event' not in bucket:
+            bucket['inflight_event'] = None
+        processed = bucket.get('processed_events')
+        if processed is None:
+            bucket['processed_events'] = []
+        elif not isinstance(processed, list):
+            LOGGER.warning(
+                '状态文件中的 kanban processed_events 格式异常，已重置为空数组：%s', key
+            )
+            bucket['processed_events'] = []
+        return bucket
+
+    def kanban_inflight_event(self, plan_id, module_id) -> dict | None:
+        bucket = self.kanban_board_state(plan_id, module_id)
+        value = bucket.get('inflight_event')
+        return value if isinstance(value, dict) else None
+
+    def set_kanban_inflight_event(self, plan_id, module_id, inflight: dict) -> None:
+        bucket = self.kanban_board_state(plan_id, module_id)
+        bucket['inflight_event'] = inflight
+
+    def clear_kanban_inflight_event(self, plan_id, module_id) -> None:
+        bucket = self.kanban_board_state(plan_id, module_id)
+        bucket['inflight_event'] = None
+
+    def kanban_processed_events(self, plan_id, module_id) -> list[dict]:
+        bucket = self.kanban_board_state(plan_id, module_id)
+        value = bucket.get('processed_events')
+        if not isinstance(value, list):
+            return []
+        return [entry for entry in value if isinstance(entry, dict)]
+
+    def kanban_processed_event_ids(self, plan_id, module_id) -> set[int]:
+        return _processed_event_ids_from_records(
+            self.kanban_processed_events(plan_id, module_id)
+        )
+
+    def record_kanban_processed_events(
+        self,
+        plan_id,
+        module_id,
+        records: list[dict],
+    ) -> None:
+        if not records:
+            return
+        bucket = self.kanban_board_state(plan_id, module_id)
+        bucket['processed_events'] = _merge_processed_records(
+            self.kanban_processed_events(plan_id, module_id), records
+        )
 
     def save(self) -> None:
         if self.dry_run:
@@ -1369,6 +1561,14 @@ def maybe_handle_daily_ideas(
         return True
 
 
+def is_transfer_related_event(event: dict) -> bool:
+    """Transfer/import bookkeeping events must not trigger watcher replies."""
+    if event.get('event_type') in ('item_transferred', 'waiting_downgraded'):
+        return True
+    detail = event.get('detail')
+    return isinstance(detail, dict) and bool(detail.get('imported_from_transfer'))
+
+
 def action_for_events(events: list[dict]) -> str:
     moves = [
         event for event in events
@@ -1547,6 +1747,877 @@ def recover_inflight(
     state.clear_inflight_event()
     state.save()
     return True
+
+
+def _harness_agents_for_board(board: dict) -> list[dict]:
+    agents = board.get('ai_agents')
+    if not isinstance(agents, list):
+        return []
+    result = []
+    for index, agent in enumerate(agents):
+        if not isinstance(agent, dict):
+            continue
+        if not bool(agent.get('enabled')):
+            continue
+        if agent.get('instance_type') != KANBAN_HARNESS_INSTANCE_TYPE:
+            continue
+        identity = str(agent.get('identity') or '').strip()
+        if not identity:
+            continue
+        entry = dict(agent)
+        entry['identity'] = identity
+        if not entry.get('name'):
+            entry['name'] = identity
+        if entry.get('agent_id') is None:
+            entry['agent_id'] = index + 1
+        result.append(entry)
+
+    def sort_key(agent):
+        raw_id = agent.get('agent_id')
+        try:
+            agent_id = int(raw_id)
+        except (TypeError, ValueError):
+            agent_id = 0
+        return (
+            0 if agent.get('is_default_responder') else 1,
+            agent_id,
+            agent['identity'],
+        )
+
+    result.sort(key=sort_key)
+    return result
+
+
+def discover_kanban_boards(api: BoardApi) -> list[dict]:
+    """Return initialized kanban boards that have an enabled harness agent."""
+    raw_boards = api.kanban_boards()
+    discovered = []
+    for board in raw_boards or []:
+        if not isinstance(board, dict):
+            continue
+        if board.get('kind') != 'kanban':
+            continue
+        if not bool(board.get('initialized')):
+            continue
+        try:
+            plan_id = int(board.get('plan_id'))
+            module_id = int(board.get('module_id'))
+        except (TypeError, ValueError):
+            continue
+        if plan_id <= 0 or module_id <= 0:
+            continue
+        harness_agents = _harness_agents_for_board(board)
+        if not harness_agents:
+            continue
+        entry = dict(board)
+        entry['plan_id'] = plan_id
+        entry['module_id'] = module_id
+        entry['_harness_agents'] = harness_agents
+        discovered.append(entry)
+    return discovered
+
+
+def _kanban_eligible_harness_agents(
+    event: dict,
+    agents: list[dict],
+    item: dict | None,
+) -> list[dict]:
+    if event.get('actor') != 'human':
+        return []
+    if is_transfer_related_event(event):
+        return []
+    detail = event.get('detail')
+    detail = detail if isinstance(detail, dict) else {}
+    matches = []
+    for agent in agents:
+        mode = agent.get('trigger_mode') or 'all_events'
+        identity = agent.get('identity') or ''
+        if mode == 'all_events':
+            matched = True
+        elif mode == 'new_items':
+            matched = event.get('event_type') == 'item_created'
+        else:  # mention_or_assign
+            mentions = detail.get('mentions') or []
+            assigned = (item or {}).get('assigned_agent') or ''
+            matched = (
+                identity in mentions
+                or assigned == identity
+                or detail.get('target_identity') == identity
+            )
+        if matched:
+            matches.append(agent)
+    if not matches:
+        return []
+    defaults = [agent for agent in matches if agent.get('is_default_responder')]
+    return defaults if defaults else matches
+
+
+def select_kanban_agent_for_event(
+    board: dict,
+    event: dict,
+    item: dict | None,
+) -> dict | None:
+    """Pick the single harness agent that should claim and answer an event."""
+    agents = board.get('_harness_agents')
+    if not isinstance(agents, list) or not agents:
+        agents = _harness_agents_for_board(board)
+    by_identity = {agent['identity']: agent for agent in agents}
+
+    claimed_by = event.get('claimed_by')
+    claim_status = event.get('claim_status')
+    if claimed_by and claim_status == 'completed':
+        return None
+
+    raw_eligible = event.get('eligible_agents')
+    if isinstance(raw_eligible, list):
+        candidates = [
+            by_identity[identity]
+            for identity in raw_eligible
+            if identity in by_identity
+        ]
+    else:
+        candidates = _kanban_eligible_harness_agents(event, agents, item)
+
+    if claimed_by:
+        claimed_agent = by_identity.get(claimed_by)
+        if not claimed_agent:
+            return None
+        if candidates and claimed_agent['identity'] not in {
+            agent['identity'] for agent in candidates
+        }:
+            return None
+        return claimed_agent
+
+    if not candidates:
+        return None
+
+    def sort_key(agent):
+        raw_id = agent.get('agent_id')
+        try:
+            agent_id = int(raw_id)
+        except (TypeError, ValueError):
+            agent_id = 0
+        return (
+            0 if agent.get('is_default_responder') else 1,
+            agent_id,
+            agent['identity'],
+        )
+
+    candidates.sort(key=sort_key)
+    return candidates[0]
+
+
+def _kanban_board_summary(board: dict) -> dict:
+    keys = (
+        'board_id', 'plan_id', 'module_id', 'name', 'description',
+        'plan_name', 'module_name', 'scope_type', 'scope_feature',
+        'scope_subtype', 'scope_display', 'scope',
+    )
+    return {key: board.get(key) for key in keys if key in board}
+
+
+def _kanban_agent_summary(agent: dict) -> dict:
+    keys = (
+        'agent_id', 'name', 'identity', 'provider', 'version',
+        'instance_type', 'prompt', 'trigger_mode', 'permissions',
+        'can_execute_workspace', 'requires_doing_approval',
+        'is_default_responder', 'enabled',
+    )
+    summary = {key: agent.get(key) for key in keys if key in agent}
+    summary.setdefault('name', agent.get('identity'))
+    summary.setdefault('identity', agent.get('identity'))
+    summary.setdefault('instance_type', KANBAN_HARNESS_INSTANCE_TYPE)
+    return summary
+
+
+def _kanban_read_order_block() -> str:
+    return '''
+Read these files before answering:
+- AGENTS.md
+- ytla_plan/features/deepseek_harness/modules/harness_memory/dataset/handoff/HANDOFF.md
+- ytla_plan/features/deepseek_harness/modules/harness_memory/dataset/MEMORY_PROTOCOL.md
+'''.strip()
+
+
+def build_kanban_reply_prompt(
+    board: dict,
+    agent: dict,
+    item: dict,
+    events: list[dict],
+) -> str:
+    identity = agent.get('identity') or agent.get('name') or 'ai'
+    name = agent.get('name') or identity
+    return f'''You are {name} (identity: {identity}), an automatic AI collaborator on a YTLA agile Kanban board.
+
+This is an automatic READ-ONLY reply phase. A human changed a board item. Read the relevant code, understand the update, and produce the reply that the watcher will post as {identity}.
+
+{_kanban_read_order_block()}
+
+Board context:
+{_json_block(_kanban_board_summary(board))}
+
+AI configuration (identity, provider/version and custom instructions):
+{_json_block(_kanban_agent_summary(agent))}
+
+The triggering human update(s), in event order:
+{_json_block(events)}
+
+Current board item (including comments and event history):
+{_json_block(item)}
+
+Rules for this phase:
+- Follow the AI configuration prompt above when it applies.
+- Read the relevant source code before replying. Do not guess about code you have not inspected.
+- This phase is read-only. Do not create, edit, delete, move, or commit files. Do not update HANDOFF.md.
+- Do not call any board write API or board CLI. The watcher will post your final answer as {identity} and move the item.
+- Do not implement the request yet. Analyze it and reply first.
+- Answer the latest human update, using the current item's full conversation as context.
+- Use the same language as the human's latest update. Be concrete and concise, and ask specific questions if needed.
+- Do not wrap the whole answer in a Markdown code fence. Return only the reply text for the item comment.
+- The comment author remains {identity}. The watcher will preserve "done" if the item is already done; otherwise it will set review / waiting_on=human.
+'''
+
+
+def build_kanban_execute_prompt(
+    board: dict,
+    agent: dict,
+    item: dict,
+    events: list[dict],
+) -> str:
+    identity = agent.get('identity') or agent.get('name') or 'ai'
+    name = agent.get('name') or identity
+    return f'''You are {name} (identity: {identity}), an automatic AI collaborator on a YTLA agile Kanban board.
+
+This is an automatic EXECUTION phase. The human explicitly granted permission by moving this item into the approval lane (`{board_const.WATCHER_APPROVAL_STATUS}`). A reply/analysis phase may already have happened; now implement the approved task as {identity}.
+
+{_kanban_read_order_block()}
+
+Board context:
+{_json_block(_kanban_board_summary(board))}
+
+AI configuration (identity, provider/version and custom instructions):
+{_json_block(_kanban_agent_summary(agent))}
+
+The approval/triggering update(s):
+{_json_block(events)}
+
+Current board item (including comments and event history):
+{_json_block(item)}
+
+Rules for this phase:
+- Follow the AI configuration prompt above when it applies.
+- Read the relevant code first, then implement only what this item asks for.
+- You may create or modify files under the project workspace {PROJECT_ROOT}.
+- Do not commit, push, create branches, rewrite history, or change git remotes.
+- Do not edit files outside the workspace. Do not change the board through the board API or CLI; the watcher will post your summary.
+- Do not start unrelated work. If the task is ambiguous or blocked, stop and report the blocker instead of guessing.
+- Run relevant tests when feasible and include the result in your summary.
+- If meaningful project state changed, update HANDOFF.md following MEMORY_PROTOCOL.md. Keep it concise.
+- End with a concise summary for the item comment: what changed, what was tested, and any remaining issues or decisions. The watcher will post it as {identity} and set review / waiting_on=human unless the item is already done.
+'''
+
+
+def kanban_action_for_events(item: dict, events: list[dict], agent: dict | None = None) -> str:
+    if item.get('status') != board_const.WATCHER_APPROVAL_STATUS:
+        return 'reply'
+    if action_for_events(events) != 'execute':
+        return 'reply'
+    if agent is not None and agent.get('can_execute_workspace') is False:
+        return 'reply'
+    return 'execute'
+
+
+def recover_kanban_inflight(
+    api: BoardApi,
+    state: WatcherState,
+    plan_id: int,
+    module_id: int,
+    board: dict | None = None,
+    dry_run: bool = False,
+    now: datetime | None = None,
+) -> bool:
+    inflight = state.kanban_inflight_event(plan_id, module_id)
+    if not inflight:
+        return False
+
+    action = str(inflight.get('action') or 'reply')
+    raw_item_id = inflight.get('item_id')
+    try:
+        item_id = int(raw_item_id)
+    except (TypeError, ValueError):
+        item_id = None
+    raw_event_ids = inflight.get('event_ids')
+    if not isinstance(raw_event_ids, list):
+        raw_event_ids = [inflight.get('event_id')] if inflight.get('event_id') else []
+    event_ids = sorted({
+        event_id for event_id in (
+            _event_id_int({'event_id': raw}) for raw in raw_event_ids
+        ) if event_id is not None
+    })
+    started_at = inflight.get('started_at')
+    run_id = str(inflight.get('run_id') or '')
+    pid = inflight.get('pid')
+    age = inflight_age_seconds(inflight, now)
+    same_process = bool(run_id) and run_id == state.run_id
+    stale = not same_process
+    aged = age is not None and age >= INFLIGHT_STALE_SECONDS
+    LOGGER.warning(
+        '发现 Kanban 看板 %s:%s 未清理的 inflight：action=%s item=%s event_ids=%s '
+        'started_at=%s age=%s run_id=%s pid=%s 分类=%s%s',
+        plan_id,
+        module_id,
+        action,
+        raw_item_id,
+        event_ids,
+        started_at,
+        f'{int(age)}s' if age is not None else 'unknown',
+        run_id or 'unknown',
+        pid,
+        'stale(旧进程)' if stale else 'current_process_leftover(当前进程残留)',
+        '（已过期）' if aged else '',
+    )
+
+    if dry_run:
+        LOGGER.warning('dry-run：检测到 Kanban inflight，但不写回看板也不清理状态')
+        return True
+
+    if item_id is None or item_id <= 0:
+        LOGGER.warning('Kanban inflight 缺少合法的 item_id，清理标记')
+        state.clear_kanban_inflight_event(plan_id, module_id)
+        state.save()
+        return True
+
+    identity = str(inflight.get('agent_identity') or '').strip()
+    if not identity and isinstance(board, dict):
+        agents = board.get('_harness_agents') or _harness_agents_for_board(board)
+        if isinstance(agents, list) and agents:
+            identity = str(agents[0].get('identity') or '').strip()
+    if not identity:
+        LOGGER.warning('Kanban inflight 缺少 agent_identity，清理标记')
+        state.clear_kanban_inflight_event(plan_id, module_id)
+        state.save()
+        return True
+
+    if action not in ('execute', 'reply'):
+        LOGGER.warning(
+            'Kanban inflight 动作类型未知（%s），按有副作用执行处理，等待人类重新确认',
+            action,
+        )
+        action = 'execute'
+
+    group_fingerprint = str(inflight.get('fingerprint') or '')
+    try:
+        item = api.kanban_item(plan_id, module_id, item_id)
+    except BoardApiError as exc:
+        if exc.status == 404:
+            LOGGER.warning(
+                'Kanban inflight 引用的条目不存在，清理标记：board=%s:%s item=%s',
+                plan_id,
+                module_id,
+                item_id,
+            )
+            records = _processed_records_from_inflight(
+                inflight, 'interrupted_missing_item', state.run_id
+            )
+            state.record_kanban_processed_events(plan_id, module_id, records)
+            state.clear_kanban_inflight_event(plan_id, module_id)
+            state.save()
+            return True
+        LOGGER.warning('恢复 Kanban inflight 时读取条目失败，将在下次轮询重试：%s', exc)
+        raise
+
+    response_event_id = event_ids[-1] if event_ids else None
+    if action == 'execute':
+        marker = find_watcher_marker(
+            item, event_ids, group_fingerprint, author=identity
+        )
+        if marker:
+            LOGGER.info(
+                'Kanban 看板已存在该 inflight 的处理记录（outcome=%s），跳过重复写回：'
+                'board=%s:%s item=%s',
+                marker.get('outcome'),
+                plan_id,
+                module_id,
+                item_id,
+            )
+            outcome = marker.get('outcome') or 'interrupted'
+        else:
+            message = compose_watcher_message(
+                build_inflight_interrupt_message(inflight, stale, age),
+                event_ids,
+                group_fingerprint,
+                'interrupted',
+            )
+            api.kanban_respond(
+                plan_id,
+                module_id,
+                item_id,
+                message,
+                'review',
+                identity,
+                event_id=response_event_id,
+            )
+            LOGGER.warning(
+                '已向 Kanban 看板条目 #%s 追加执行中断说明，并置为 review/waiting_on=human',
+                item_id,
+            )
+            outcome = 'interrupted'
+        records = _processed_records_from_inflight(inflight, outcome, state.run_id)
+        state.record_kanban_processed_events(plan_id, module_id, records)
+        state.clear_kanban_inflight_event(plan_id, module_id)
+        state.save()
+        return True
+
+    # Reply phase has no workspace side effects: safe to retry unless the
+    # reply comment was already written before the crash.
+    marker = find_watcher_marker(
+        item, event_ids, group_fingerprint, author=identity
+    )
+    if marker:
+        LOGGER.info(
+            'Kanban 回复已写回看板（outcome=%s），记录为已处理并清理 inflight：'
+            'board=%s:%s item=%s',
+            marker.get('outcome'),
+            plan_id,
+            module_id,
+            item_id,
+        )
+        outcome = marker.get('outcome') or 'completed'
+        state.record_kanban_processed_events(
+            plan_id,
+            module_id,
+            _processed_records_from_inflight(inflight, outcome, state.run_id),
+        )
+    else:
+        LOGGER.info(
+            'Kanban 回复阶段无副作用，清理 inflight 后允许事件安全重试：board=%s:%s item=%s',
+            plan_id,
+            module_id,
+            item_id,
+        )
+    state.clear_kanban_inflight_event(plan_id, module_id)
+    state.save()
+    return True
+
+
+def handle_kanban_item(
+    api: BoardApi,
+    state: WatcherState,
+    dsh_cli: Path,
+    api_key: str | None,
+    plan_id: int,
+    module_id: int,
+    board: dict,
+    agent: dict,
+    item_id: int,
+    events: list[dict],
+    reply_timeout: int,
+    execute_timeout: int,
+    dry_run: bool,
+) -> None:
+    identity = agent.get('identity') or ''
+    try:
+        item = api.kanban_item(plan_id, module_id, item_id)
+    except BoardApiError as exc:
+        if exc.status == 404:
+            LOGGER.warning(
+                'Kanban 事件引用的条目不存在，跳过：board=%s:%s item=%s',
+                plan_id,
+                module_id,
+                item_id,
+            )
+            return
+        raise
+
+    action = kanban_action_for_events(item, events, agent)
+    event_ids = [
+        event_id for event_id in (_event_id_int(event) for event in events)
+        if event_id is not None
+    ]
+    fingerprint = events_fingerprint(events)
+    LOGGER.info(
+        '处理 Kanban 看板 %s:%s 条目 #%s，AI=%s，动作=%s，触发事件=%s',
+        plan_id,
+        module_id,
+        item_id,
+        identity,
+        action,
+        event_ids,
+    )
+
+    existing_marker = find_watcher_marker(
+        item, event_ids, fingerprint, author=identity
+    )
+    if existing_marker:
+        LOGGER.info(
+            'Kanban 已有这些事件的 Watcher 处理记录（outcome=%s），跳过重复处理：'
+            'board=%s:%s item=%s events=%s',
+            existing_marker.get('outcome'),
+            plan_id,
+            module_id,
+            item_id,
+            event_ids,
+        )
+        if not dry_run:
+            state.record_kanban_processed_events(
+                plan_id,
+                module_id,
+                _processed_event_records(
+                    events,
+                    action,
+                    existing_marker.get('outcome') or 'completed',
+                    state.run_id,
+                    fingerprint,
+                ),
+            )
+            state.save()
+        return
+
+    if dry_run:
+        LOGGER.info(
+            'dry-run：不会调用 DSH，也不会写回 Kanban 看板（board=%s:%s item #%s, AI=%s, action=%s）',
+            plan_id,
+            module_id,
+            item_id,
+            identity,
+            action,
+        )
+        return
+
+    inflight = build_inflight_record(state.run_id, item_id, action, events)
+    inflight.update({
+        'plan_id': plan_id,
+        'module_id': module_id,
+        'board_id': board.get('board_id'),
+        'agent_identity': identity,
+    })
+    state.set_kanban_inflight_event(plan_id, module_id, inflight)
+    state.save()
+    LOGGER.info(
+        '已写入 Kanban inflight 标记：board=%s:%s item=%s AI=%s action=%s events=%s run_id=%s',
+        plan_id,
+        module_id,
+        item_id,
+        identity,
+        action,
+        event_ids,
+        state.run_id,
+    )
+
+    prompt = (
+        build_kanban_execute_prompt(board, agent, item, events)
+        if action == 'execute'
+        else build_kanban_reply_prompt(board, agent, item, events)
+    )
+    permission_mode = 'workspace-write' if action == 'execute' else 'read-only'
+    timeout = execute_timeout if action == 'execute' else reply_timeout
+    response_event_id = max(event_ids) if event_ids else None
+
+    run_started_at = now_iso()
+    try:
+        result = run_dsh(
+            dsh_cli,
+            prompt,
+            permission_mode=permission_mode,
+            api_key=api_key,
+            timeout=timeout,
+        )
+        final_answer = str(result)
+        result_session_id = getattr(result, 'session_id', '') or ''
+        result_stream_events = getattr(result, 'stream_events', None) or []
+    except DshError as exc:
+        LOGGER.error(
+            'DSH headless 处理 Kanban 失败 board=%s:%s item=%s AI=%s action=%s：%s',
+            plan_id,
+            module_id,
+            item_id,
+            identity,
+            action,
+            exc,
+        )
+        _audit_watcher_run(
+            item=item,
+            events=events,
+            action=action,
+            permission_mode=permission_mode,
+            prompt=prompt,
+            final_answer='',
+            status='failed',
+            error=str(exc),
+            session_id=getattr(exc, 'session_id', '') or '',
+            stream_events=getattr(exc, 'stream_events', None) or [],
+            watcher_run_id=inflight.get('run_id') or state.run_id,
+            watcher_fingerprint=fingerprint,
+            started_at=run_started_at,
+            ended_at=now_iso(),
+        )
+        try:
+            fresh = api.kanban_item(plan_id, module_id, item_id)
+            message = compose_watcher_message(
+                error_message(
+                    '自动执行失败' if action == 'execute' else '自动回应失败',
+                    exc,
+                ),
+                event_ids,
+                fingerprint,
+                'failed',
+            )
+            api.kanban_respond(
+                plan_id,
+                module_id,
+                item_id,
+                message,
+                response_status(fresh),
+                identity,
+                event_id=response_event_id,
+            )
+        except Exception as post_exc:
+            LOGGER.error('Kanban 失败信息也无法写回看板：%s', post_exc)
+            raise
+        state.record_kanban_processed_events(
+            plan_id,
+            module_id,
+            _processed_event_records(events, action, 'failed', state.run_id, fingerprint),
+        )
+        state.clear_kanban_inflight_event(plan_id, module_id)
+        state.save()
+        return
+
+    _audit_watcher_run(
+        item=item,
+        events=events,
+        action=action,
+        permission_mode=permission_mode,
+        prompt=prompt,
+        final_answer=final_answer,
+        status='completed',
+        session_id=result_session_id,
+        stream_events=result_stream_events,
+        watcher_run_id=inflight.get('run_id') or state.run_id,
+        watcher_fingerprint=fingerprint,
+        started_at=run_started_at,
+        ended_at=now_iso(),
+    )
+    message = compose_watcher_message(final_answer, event_ids, fingerprint, 'completed')
+    fresh = api.kanban_item(plan_id, module_id, item_id)
+    api.kanban_respond(
+        plan_id,
+        module_id,
+        item_id,
+        message,
+        response_status(fresh),
+        identity,
+        event_id=response_event_id,
+    )
+    state.record_kanban_processed_events(
+        plan_id,
+        module_id,
+        _processed_event_records(events, action, 'completed', state.run_id, fingerprint),
+    )
+    state.clear_kanban_inflight_event(plan_id, module_id)
+    state.save()
+    LOGGER.info(
+        '已写回 Kanban 看板 board=%s:%s item=%s AI=%s action=%s answer_chars=%s',
+        plan_id,
+        module_id,
+        item_id,
+        identity,
+        action,
+        len(message),
+    )
+
+
+def _claim_kanban_event(
+    api: BoardApi,
+    plan_id: int,
+    module_id: int,
+    event_id: int,
+    identity: str,
+) -> bool:
+    try:
+        result = api.kanban_claim(plan_id, module_id, event_id, identity)
+    except BoardApiError as exc:
+        if exc.status in (404, 409):
+            LOGGER.info(
+                'Kanban 事件 claim 被跳过：board=%s:%s event=%s AI=%s reason=%s',
+                plan_id,
+                module_id,
+                event_id,
+                identity,
+                exc,
+            )
+            return False
+        raise
+    if not result.get('claimed'):
+        LOGGER.info(
+            'Kanban 事件已被其他 AI 领取：board=%s:%s event=%s claimed_by=%s',
+            plan_id,
+            module_id,
+            event_id,
+            result.get('claimed_by'),
+        )
+        return False
+    return True
+
+
+def process_kanban_once(
+    api: BoardApi,
+    state: WatcherState,
+    dsh_cli: Path,
+    api_key: str | None,
+    max_batch: int,
+    reply_timeout: int,
+    execute_timeout: int,
+    dry_run: bool,
+) -> bool:
+    boards = discover_kanban_boards(api)
+    any_more = False
+    for board in boards:
+        plan_id = int(board['plan_id'])
+        module_id = int(board['module_id'])
+        harness_agents = board.get('_harness_agents') or []
+        try:
+            recover_kanban_inflight(
+                api, state, plan_id, module_id, board=board, dry_run=dry_run
+            )
+        except BoardApiError as exc:
+            LOGGER.warning(
+                '恢复 Kanban inflight 失败 board=%s:%s：%s（下次轮询重试）',
+                plan_id,
+                module_id,
+                exc,
+            )
+            continue
+
+        bucket = state.kanban_board_state(plan_id, module_id)
+        after = int(bucket.get('cursor') or 0)
+        try:
+            feed = api.kanban_agent_events(plan_id, module_id, after, max_batch)
+        except BoardApiError as exc:
+            LOGGER.warning(
+                '读取 Kanban 事件失败 board=%s:%s：%s（下次轮询重试）',
+                plan_id,
+                module_id,
+                exc,
+            )
+            continue
+        events = feed.get('events') or []
+        latest = feed.get('latest_event_id')
+        if feed.get('has_more'):
+            any_more = True
+        if not events:
+            bucket['last_poll_at'] = now_iso()
+            state.save()
+            continue
+
+        human_events = [
+            event for event in events
+            if isinstance(event, dict)
+            and event.get('actor') == 'human'
+            and not is_transfer_related_event(event)
+        ]
+        processed_ids = state.kanban_processed_event_ids(plan_id, module_id)
+        item_groups: 'OrderedDict[int, list[dict]]' = OrderedDict()
+        for event in human_events:
+            event_id = _event_id_int(event)
+            if event_id is None or event_id in processed_ids:
+                continue
+            try:
+                item_id = int(event.get('item_id'))
+            except (TypeError, ValueError):
+                continue
+            if item_id <= 0:
+                continue
+            item_groups.setdefault(item_id, []).append(event)
+
+        for item_id, group in item_groups.items():
+            try:
+                item = api.kanban_item(plan_id, module_id, item_id)
+            except BoardApiError as exc:
+                if exc.status == 404:
+                    LOGGER.warning(
+                        'Kanban 事件引用的条目不存在，跳过：board=%s:%s item=%s',
+                        plan_id,
+                        module_id,
+                        item_id,
+                    )
+                    continue
+                raise
+
+            agent_groups: 'OrderedDict[str, tuple[dict, list[dict]]]' = OrderedDict()
+            for event in group:
+                agent = select_kanban_agent_for_event(board, event, item)
+                if not agent:
+                    LOGGER.info(
+                        'Kanban 事件没有匹配的 harness AI 或已被处理：board=%s:%s item=%s event=%s',
+                        plan_id,
+                        module_id,
+                        item_id,
+                        _event_id_int(event),
+                    )
+                    continue
+                identity = agent['identity']
+                if identity not in agent_groups:
+                    agent_groups[identity] = (agent, [])
+                agent_groups[identity][1].append(event)
+
+            if not harness_agents:
+                continue
+
+            for identity, (agent, subset) in agent_groups.items():
+                if dry_run:
+                    LOGGER.info(
+                        'dry-run：Kanban 看板 %s:%s 条目 #%s 有 %s 个事件将由 %s 处理，'
+                        '动作=%s（不会 claim、不调用 DSH、不写回）',
+                        plan_id,
+                        module_id,
+                        item_id,
+                        len(subset),
+                        identity,
+                        kanban_action_for_events(item, subset, agent),
+                    )
+                    continue
+                claimed_events = []
+                for event in subset:
+                    event_id = _event_id_int(event)
+                    if event_id is None:
+                        continue
+                    if _claim_kanban_event(
+                        api, plan_id, module_id, event_id, identity
+                    ):
+                        claimed_events.append(event)
+                if not claimed_events:
+                    continue
+                handle_kanban_item(
+                    api,
+                    state,
+                    dsh_cli,
+                    api_key,
+                    plan_id,
+                    module_id,
+                    board,
+                    agent,
+                    item_id,
+                    claimed_events,
+                    reply_timeout,
+                    execute_timeout,
+                    dry_run,
+                )
+
+        next_cursor = int(feed.get('cursor') or after)
+        bucket['cursor'] = next_cursor
+        bucket['last_poll_at'] = now_iso()
+        state.save()
+        LOGGER.info(
+            'Kanban 看板 %s:%s 事件批次完成：after=%s cursor=%s latest=%s human_items=%s',
+            plan_id,
+            module_id,
+            after,
+            next_cursor,
+            latest,
+            len(item_groups),
+        )
+    return any_more
 
 
 def handle_item(
@@ -1733,6 +2804,8 @@ def process_once(
     for event in events:
         if event.get('actor') != 'human':
             continue
+        if is_transfer_related_event(event):
+            continue
         human_groups.setdefault(int(event['item_id']), []).append(event)
 
     processed_ids = state.processed_event_ids()
@@ -1895,6 +2968,7 @@ def main() -> int:
     LOGGER.info('Harness Board Watcher 启动')
     LOGGER.info('API=%s, DSH=%s, state=%s, key_source=%s', args.api_base, dsh_cli, state_dir, key_source)
     LOGGER.info('模式：普通人类事件=只读回应；移入 %s=批准执行', board_const.WATCHER_APPROVAL_STATUS)
+    LOGGER.info('另轮询 agile/kanban 看板：只接管启用的 harness 类 AI；api 类实例留给外部调用方')
     LOGGER.info(
         '每日 idea：Asia/Shanghai %02d:00 后每日一次，最多 %s 条，失败重试间隔 %ss',
         args.idea_hour,
@@ -1918,6 +2992,17 @@ def main() -> int:
                         args.execute_timeout,
                         args.dry_run,
                     )
+                    if process_kanban_once(
+                        api,
+                        state,
+                        dsh_cli,
+                        api_key,
+                        args.max_batch,
+                        args.reply_timeout,
+                        args.execute_timeout,
+                        args.dry_run,
+                    ):
+                        has_more = True
                     maybe_handle_daily_ideas(
                         api,
                         state,

@@ -1,4 +1,323 @@
 {
   "subtype_name": "看板",
-  "subtype_description": "可视化持续交付的工作流程管理"
+  "subtype_description": "可实例化、可配置范围与 AI 的多看板",
+  "common": {
+    "retry": "重试"
+  },
+  "authors": {
+    "human": "你",
+    "deepseek_harness": "DeepSeek Harness"
+  },
+  "scope_types": {
+    "generic": "通用",
+    "feature": "围绕 feature",
+    "module_subtype": "围绕 module type-subtype",
+    "card_type": "围绕 card_type",
+    "card_subtype": "围绕 card type-subtype"
+  },
+  "scope_descriptions": {
+    "generic": "不限定 feature、module 或 card 的通用看板",
+    "feature": "以全局 module_type（例如 investment）为上下文",
+    "module_subtype": "以 module_type/module_sub_type 为上下文",
+    "card_type": "以全局 card_type（例如 timer）为上下文",
+    "card_subtype": "以 card_type/card_sub_type 为上下文"
+  },
+  "instance_types": {
+    "harness": "Harness 实例",
+    "api": "纯 API 实例"
+  },
+  "trigger_modes": {
+    "all_events": "监听全部事件",
+    "mention_or_assign": "仅被 @ 或被指派",
+    "new_items": "仅处理新条目"
+  },
+  "permissions": {
+    "read_board": "读取看板",
+    "comment": "评论",
+    "respond": "回应条目",
+    "create_idea": "提出想法",
+    "move_item": "移动条目",
+    "join_waiting_queue": "参与等待队列",
+    "workspace_execute": "执行工作区操作（仅 Harness，doing 授权）"
+  },
+  "event_types": {
+    "item_created": "创建条目",
+    "item_updated": "更新条目",
+    "item_moved": "移动条目",
+    "comment_added": "添加评论",
+    "item_assigned": "指派 AI",
+    "item_transferred": "迁移条目",
+    "waiting_downgraded": "等待方降级"
+  },
+  "agent_editor": {
+    "name": "AI 名称",
+    "name_placeholder": "例如 DeepSeek Harness",
+    "identity": "身份标识",
+    "provider": "供应商",
+    "version": "版本 / 模型",
+    "available_versions": "可选版本",
+    "instance_type": "实例类型",
+    "trigger_mode": "触发方式",
+    "prompt": "专属设定 / Prompt",
+    "prompt_placeholder": "说明这个 AI 在看板中的角色、关注点和回复风格",
+    "credential_ref": "凭据引用",
+    "credential_ref_placeholder": "env:DEEPSEEK_API_KEY 或 vault:...",
+    "credential_ref_hint": "只保存引用，不要填写明文密钥",
+    "enabled": "启用",
+    "default_responder": "设为默认响应 AI",
+    "permissions": "权限",
+    "permission_hint": "所有 AI 默认拥有与 DSH 相同的看板协作权限；只有 Harness 实例可在 doing 授权后执行工作区操作。",
+    "remove": "移除 AI"
+  },
+  "main": {
+    "eyebrow": "Agile Kanban",
+    "title": "独立看板",
+    "subtitle": "每个看板实例拥有独立范围、AI 设定和条目，也可以在任意看板之间迁移条目。",
+    "ai_count": "{count} 个 AI",
+    "stats": {
+      "total": "全部",
+      "needs_agent": "待 AI",
+      "needs_human": "待你确认",
+      "ai_ideas": "AI 想法"
+    },
+    "filters": {
+      "label": "看板筛选",
+      "all": "全部",
+      "agent": "待 AI",
+      "human": "待你确认",
+      "ai_ideas": "AI 想法"
+    },
+    "search_placeholder": "搜索标题、正文、标签或 AI 身份",
+    "refresh": "刷新看板",
+    "settings": "看板设置",
+    "batch_transfer": "批量转移",
+    "new": "新建条目",
+    "loading": "正在读取看板...",
+    "empty_board": "看板还是空的",
+    "empty_board_hint": "新建一个条目，或者从其它看板迁移数据进来。",
+    "empty_filter": "当前筛选没有条目",
+    "empty_filter_hint": "切换筛选或清空搜索，也可以新建一条。",
+    "select_item": "选择要迁移的条目",
+    "source_from": "来自 {name}",
+    "lanes": {
+      "inbox": "收件箱",
+      "planned": "已规划",
+      "doing": "进行中",
+      "review": "待确认",
+      "done": "已完成"
+    },
+    "lane_hints": {
+      "inbox": "新条目，等待读取或处理",
+      "planned": "已确认，等待开始",
+      "doing": "正在处理；移入此列是 Harness AI 的执行许可",
+      "review": "等待对方确认",
+      "done": "已经结束"
+    },
+    "lane_empty": "拖一张卡片到这里",
+    "kinds": {
+      "request": "需求",
+      "idea": "想法",
+      "task": "任务",
+      "question": "问题",
+      "note": "备注"
+    },
+    "priorities": {
+      "low": "低",
+      "medium": "中",
+      "high": "高",
+      "urgent": "紧急"
+    },
+    "waiting": {
+      "agent": "等待 AI",
+      "human": "等待你确认",
+      "none": "无"
+    }
+  },
+  "wizard": {
+    "eyebrow": "First-run Setup",
+    "title": "设置你的看板",
+    "subtitle": "每个 agile/kanban 模组实例对应一个独立看板。首次进入需要完成范围、看板信息和 AI 接入设置。",
+    "board_title": "看板信息",
+    "name": "看板名称",
+    "name_placeholder": "给这块看板起个名字",
+    "description": "看板说明",
+    "description_placeholder": "这块看板用来管理什么？",
+    "scope_title": "看板范围",
+    "scope_hint": "范围作为展示上下文和 AI 上下文，不会自动改动原有 feature / module / card 数据；候选清单来自全局类型发现。",
+    "select_feature": "选择 feature（module_type）",
+    "select_module_subtype": "选择 module type-subtype",
+    "select_card_type": "选择 card_type",
+    "select_card_subtype": "选择 card type-subtype",
+    "scope_immutable": "范围一旦确认后将不能在前后端修改。",
+    "ai_title": "接入 AI",
+    "ai_hint": "可以选择不接入 AI（纯人工使用），也可以添加一个或多个不同供应商的 AI 实例。这些设置之后都可以在设置页修改。",
+    "add_ai": "添加 AI",
+    "no_ai": "当前未接入 AI，看板仅供人工使用。",
+    "confirm": "完成设置并开始使用",
+    "confirming": "正在初始化...",
+    "confirm_hint": "确认后范围将永久锁定；AI 配置和看板信息可以之后在设置页调整。"
+  },
+  "side": {
+    "home": {
+      "eyebrow": "Board Desk",
+      "title": "看板协作台",
+      "subtitle": "检查等待队列、AI 配置和迁移入口，也可以从这里新建条目。",
+      "not_initialized": "请先在主区域完成看板首次设置。",
+      "scope_label": "当前范围",
+      "ai_configured": "已配置 {count} 个 AI",
+      "new": "新建条目",
+      "settings": "看板设置",
+      "transfer": "转移条目",
+      "queues": {
+        "agent": {
+          "title": "等待 AI",
+          "hint": "这些条目正在等待 AI 读取或回应"
+        },
+        "human": {
+          "title": "等待你确认",
+          "hint": "AI 已回应或提出建议，等你决定"
+        },
+        "ideas": {
+          "title": "AI 的想法",
+          "hint": "由 AI 主动提出的条目",
+          "empty": "还没有 AI 提出想法"
+        },
+        "empty": "当前没有条目"
+      },
+      "note": "每个 agile/kanban 模组实例对应一块独立看板；跨看板或跨 Plan 迁移以 board 为单位。"
+    },
+    "settings": {
+      "back": "返回协作台",
+      "eyebrow": "Kanban Settings",
+      "title": "看板设置",
+      "subtitle": "管理看板信息、锁定范围、AI 供应商/版本、AI 实例配置和迁移记录。",
+      "board": {
+        "title": "看板信息",
+        "name": "看板名称",
+        "description": "看板说明",
+        "save": "保存看板信息",
+        "saving": "保存中...",
+        "saved": "已保存"
+      },
+      "scope": {
+        "title": "看板范围（已锁定）",
+        "locked": "范围在首次初始化后不可再修改；前后端均会拒绝修改请求。"
+      },
+      "providers": {
+        "title": "AI 供应商与版本",
+        "hint": "每个供应商维护自己的版本列表，AI 实例从供应商和版本中选择。",
+        "no_versions": "暂无版本",
+        "add_title": "添加供应商",
+        "edit_title": "编辑供应商",
+        "name": "供应商标识",
+        "display_name": "显示名称",
+        "versions": "版本列表",
+        "versions_placeholder": "用逗号分隔，例如 deepseek-chat, deepseek-reasoner",
+        "add": "添加供应商",
+        "save": "保存供应商",
+        "delete_confirm": "确定删除供应商 {name} 吗？仍有 AI 使用时会被拒绝。"
+      },
+      "agents": {
+        "title": "AI 实例配置",
+        "hint": "每个 AI 拥有独立身份、供应商/版本、Prompt、触发规则和权限，可随时增删改。",
+        "add": "添加 AI",
+        "empty": "当前没有配置 AI，看板仅供人工使用。",
+        "default_badge": "默认响应",
+        "disabled_badge": "已停用",
+        "credential": "凭据引用",
+        "new_title": "添加 AI 实例",
+        "edit_title": "编辑 AI 实例",
+        "saving": "保存中...",
+        "save": "保存 AI 配置",
+        "delete_confirm": "确定删除 AI 配置 {name} 吗？"
+      },
+      "common": {
+        "edit": "编辑",
+        "delete": "删除",
+        "cancel": "取消",
+        "refresh": "刷新"
+      },
+      "transfers": {
+        "title": "迁移记录",
+        "hint": "本看板作为来源或目标的迁移审计记录。",
+        "loading": "正在读取迁移记录...",
+        "empty": "还没有迁移记录",
+        "waiting": "等待方"
+      }
+    },
+    "transfer": {
+      "back": "返回",
+      "eyebrow": "Transfer Items",
+      "title": "转移到其它看板",
+      "subtitle": "支持复制或移动、单条或批量；完整携带条目字段、状态、等待方、排序、评论、事件历史以及原始时间和作者。目标可以跨 Plan，以 board 为单位。",
+      "result_title": "迁移完成",
+      "result_summary": "已{mode} {count} 条数据",
+      "downgraded": "有 {count} 条数据因目标看板缺少对应 AI，等待方已降级为“无”。",
+      "downgraded_badge": "等待方已降级",
+      "done": "返回看板",
+      "again": "继续迁移",
+      "loading": "正在加载可迁移看板...",
+      "items_title": "选择要迁移的条目",
+      "no_items": "当前看板没有可迁移的条目",
+      "target_title": "目标看板（可跨 Plan）",
+      "no_targets": "没有可用的目标看板，请先在其它 Plan 中初始化一个看板。",
+      "harness_board": "DeepSeek Harness Board（全局看板）",
+      "kanban_board": "{name} · {scope} · {count} 条",
+      "kanban_board_with_location": "{name} · {plan} / {module} · {scope} · {count} 条",
+      "mode_title": "迁移方式",
+      "copy": "复制",
+      "copy_hint": "源看板和目标看板都保留该条目",
+      "move": "移动",
+      "move_hint": "源看板隐藏/删除该条目，并保留迁移审计记录",
+      "submit": "执行迁移",
+      "submitting": "迁移中..."
+    },
+    "form": {
+      "back": "返回",
+      "new_eyebrow": "New Item",
+      "edit_eyebrow": "Edit Item",
+      "new_title": "新建条目",
+      "edit_title": "修改条目",
+      "subtitle": "条目会进入当前看板。标题和正文之后还能修改。",
+      "fields": {
+        "title": "标题",
+        "body": "正文",
+        "kind": "类型",
+        "priority": "优先级",
+        "tags": "标签",
+        "assigned_agent": "指派 AI"
+      },
+      "none_agent": "不指派",
+      "title_placeholder": "一句话说清楚需求或想法",
+      "body_placeholder": "背景、约束、期望结果……支持 Markdown",
+      "tags_placeholder": "用逗号分隔，例如 ui, review",
+      "needs_response": "请 AI 回应",
+      "needs_response_hint": "新条目进入收件箱，等待启用的 AI",
+      "needs_response_no_ai": "当前看板未启用 AI，条目会进入收件箱但不进入 AI 等待队列",
+      "save": "保存",
+      "saving": "保存中...",
+      "cancel": "取消"
+    },
+    "detail": {
+      "back": "返回",
+      "transfer": "迁移",
+      "edit": "编辑",
+      "loading": "正在读取条目...",
+      "updated": "更新于 {time}",
+      "move_label": "状态",
+      "assigned_to": "指派给",
+      "unassigned": "不指派",
+      "no_body": "这条没有正文。",
+      "comments": "评论记录",
+      "no_comments": "还没有评论。",
+      "reply_label": "添加评论",
+      "reply_placeholder": "补充信息、回答 AI 的问题，或标记下一步……",
+      "notify_agent": "回复后交给 AI 继续处理",
+      "send": "发送评论",
+      "sending": "发送中...",
+      "events": "事件历史",
+      "no_events": "没有事件记录。",
+      "source_title": "条目来源"
+    }
+  }
 }

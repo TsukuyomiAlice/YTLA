@@ -6,6 +6,8 @@ import type {
   BoardItemDetail,
   BoardProtocol,
   BoardStatus,
+  BoardTransferResult,
+  BoardTransferTarget,
 } from '@/features/deepseek_harness/modules/harness_board/definitions/harnessBoardTypes.ts'
 
 export class HarnessBoardService {
@@ -92,6 +94,36 @@ export class HarnessBoardService {
   async getProtocol(): Promise<BoardProtocol> {
     const data = await this.request<{ success: boolean; data: BoardProtocol }>(
       '/harness_board/agent/protocol',
+    )
+    return data.data
+  }
+
+  async getTransferTargets(): Promise<BoardTransferTarget[]> {
+    const data = await this.request<{
+      success: boolean
+      data: { boards: BoardTransferTarget[] }
+    }>('/agile/kanban/transfer_targets?source_kind=harness_board')
+    return data.data.boards
+  }
+
+  async transferItems(payload: {
+    item_ids: number[]
+    target: { kind: 'kanban'; board_id: number } | { kind: 'harness_board' }
+    mode: 'copy' | 'move'
+  }): Promise<BoardTransferResult> {
+    const data = await this.request<{ success: boolean; data: BoardTransferResult }>(
+      '/agile/kanban/transfer',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          source: { kind: 'harness_board' },
+          item_ids: payload.item_ids,
+          target: payload.target,
+          mode: payload.mode,
+          actor: 'human',
+        }),
+      },
     )
     return data.data
   }

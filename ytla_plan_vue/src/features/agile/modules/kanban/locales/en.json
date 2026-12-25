@@ -1,4 +1,323 @@
 {
   "subtype_name": "Kanban",
-  "subtype_description": "Visual workflow management for continuous delivery"
+  "subtype_description": "Instantiable multi-board with configurable scope and AI",
+  "common": {
+    "retry": "Retry"
+  },
+  "authors": {
+    "human": "You",
+    "deepseek_harness": "DeepSeek Harness"
+  },
+  "scope_types": {
+    "generic": "Generic",
+    "feature": "Around a feature",
+    "module_subtype": "Around module type-subtype",
+    "card_type": "Around card_type",
+    "card_subtype": "Around card type-subtype"
+  },
+  "scope_descriptions": {
+    "generic": "A general board without feature, module, or card scope",
+    "feature": "Uses a global module_type (e.g. investment) as context",
+    "module_subtype": "Uses module_type/module_sub_type as context",
+    "card_type": "Uses a global card_type (e.g. timer) as context",
+    "card_subtype": "Uses card_type/card_sub_type as context"
+  },
+  "instance_types": {
+    "harness": "Harness instance",
+    "api": "Pure API instance"
+  },
+  "trigger_modes": {
+    "all_events": "All events",
+    "mention_or_assign": "Mentioned or assigned only",
+    "new_items": "New items only"
+  },
+  "permissions": {
+    "read_board": "Read board",
+    "comment": "Comment",
+    "respond": "Respond to item",
+    "create_idea": "Create idea",
+    "move_item": "Move item",
+    "join_waiting_queue": "Join waiting queue",
+    "workspace_execute": "Execute workspace operations (Harness only, doing approval)"
+  },
+  "event_types": {
+    "item_created": "Item created",
+    "item_updated": "Item updated",
+    "item_moved": "Item moved",
+    "comment_added": "Comment added",
+    "item_assigned": "AI assigned",
+    "item_transferred": "Item transferred",
+    "waiting_downgraded": "Waiting downgraded"
+  },
+  "agent_editor": {
+    "name": "AI name",
+    "name_placeholder": "e.g. DeepSeek Harness",
+    "identity": "Identity",
+    "provider": "Provider",
+    "version": "Version / model",
+    "available_versions": "Available versions",
+    "instance_type": "Instance type",
+    "trigger_mode": "Trigger mode",
+    "prompt": "Dedicated prompt / settings",
+    "prompt_placeholder": "Describe this AI's role, focus, and reply style on this board",
+    "credential_ref": "Credential reference",
+    "credential_ref_placeholder": "env:DEEPSEEK_API_KEY or vault:...",
+    "credential_ref_hint": "Store a reference only; never paste a plaintext secret",
+    "enabled": "Enabled",
+    "default_responder": "Set as default responder AI",
+    "permissions": "Permissions",
+    "permission_hint": "Every AI has the same board collaboration permissions as DSH by default; only Harness instances can execute workspace operations after doing approval.",
+    "remove": "Remove AI"
+  },
+  "main": {
+    "eyebrow": "Agile Kanban",
+    "title": "Independent board",
+    "subtitle": "Each board instance owns its scope, AI settings, and items, and items can be transferred between any boards.",
+    "ai_count": "{count} AI",
+    "stats": {
+      "total": "Total",
+      "needs_agent": "Waiting for AI",
+      "needs_human": "Waiting for you",
+      "ai_ideas": "AI ideas"
+    },
+    "filters": {
+      "label": "Board filters",
+      "all": "All",
+      "agent": "Waiting for AI",
+      "human": "Waiting for you",
+      "ai_ideas": "AI ideas"
+    },
+    "search_placeholder": "Search title, body, tags, or AI identity",
+    "refresh": "Refresh board",
+    "settings": "Board settings",
+    "batch_transfer": "Batch transfer",
+    "new": "New item",
+    "loading": "Reading the board...",
+    "empty_board": "The board is empty",
+    "empty_board_hint": "Create an item or transfer data in from another board.",
+    "empty_filter": "Nothing matches this filter",
+    "empty_filter_hint": "Switch the filter or clear the search. You can also add a new item.",
+    "select_item": "Select item for transfer",
+    "source_from": "From {name}",
+    "lanes": {
+      "inbox": "Inbox",
+      "planned": "Planned",
+      "doing": "Doing",
+      "review": "Review",
+      "done": "Done"
+    },
+    "lane_hints": {
+      "inbox": "New items waiting to be read or handled",
+      "planned": "Accepted, ready to start",
+      "doing": "In progress; moving here authorizes Harness AI execution",
+      "review": "Waiting for the other side",
+      "done": "Finished"
+    },
+    "lane_empty": "Drop a card here",
+    "kinds": {
+      "request": "Request",
+      "idea": "Idea",
+      "task": "Task",
+      "question": "Question",
+      "note": "Note"
+    },
+    "priorities": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "urgent": "Urgent"
+    },
+    "waiting": {
+      "agent": "Waiting for AI",
+      "human": "Waiting for you",
+      "none": "None"
+    }
+  },
+  "wizard": {
+    "eyebrow": "First-run Setup",
+    "title": "Set up your board",
+    "subtitle": "Each agile/kanban module instance is an independent board. First use requires board info, scope, and AI setup.",
+    "board_title": "Board info",
+    "name": "Board name",
+    "name_placeholder": "Name this board",
+    "description": "Description",
+    "description_placeholder": "What is this board for?",
+    "scope_title": "Board scope",
+    "scope_hint": "Scope is only display/AI context and never modifies feature/module/card data. Candidates come from global type discovery.",
+    "select_feature": "Select feature (module_type)",
+    "select_module_subtype": "Select module type-subtype",
+    "select_card_type": "Select card_type",
+    "select_card_subtype": "Select card type-subtype",
+    "scope_immutable": "Once confirmed, the scope cannot be changed by frontend or backend.",
+    "ai_title": "Connect AI",
+    "ai_hint": "You may use no AI (manual board only) or add one or more AI instances from different providers. These settings can be changed later in board settings.",
+    "add_ai": "Add AI",
+    "no_ai": "No AI connected yet; this board is manual-only.",
+    "confirm": "Finish setup and start",
+    "confirming": "Initializing...",
+    "confirm_hint": "After confirming, scope is permanently locked; AI and board info remain editable in settings."
+  },
+  "side": {
+    "home": {
+      "eyebrow": "Board Desk",
+      "title": "Board desk",
+      "subtitle": "Inspect queues, AI configuration, and transfer entry, or create an item here.",
+      "not_initialized": "Please finish first-run setup in the main area first.",
+      "scope_label": "Current scope",
+      "ai_configured": "{count} AI configured",
+      "new": "New item",
+      "settings": "Board settings",
+      "transfer": "Transfer items",
+      "queues": {
+        "agent": {
+          "title": "Waiting for AI",
+          "hint": "Items waiting for AI to read or respond"
+        },
+        "human": {
+          "title": "Waiting for you",
+          "hint": "AI replied or proposed something; the decision is yours"
+        },
+        "ideas": {
+          "title": "AI ideas",
+          "hint": "Items proposed by AI",
+          "empty": "No AI ideas yet"
+        },
+        "empty": "No items in this queue"
+      },
+      "note": "Each agile/kanban module instance owns one board; cross-board or cross-Plan transfer works per board."
+    },
+    "settings": {
+      "back": "Back to desk",
+      "eyebrow": "Kanban Settings",
+      "title": "Board settings",
+      "subtitle": "Manage board info, locked scope, AI providers/versions, AI instances, and transfer audit.",
+      "board": {
+        "title": "Board info",
+        "name": "Board name",
+        "description": "Description",
+        "save": "Save board info",
+        "saving": "Saving...",
+        "saved": "Saved"
+      },
+      "scope": {
+        "title": "Board scope (locked)",
+        "locked": "Scope cannot be changed after first initialization; both frontend and backend reject changes."
+      },
+      "providers": {
+        "title": "AI providers and versions",
+        "hint": "Each provider keeps its own version list; AI instances choose a provider and version.",
+        "no_versions": "No versions",
+        "add_title": "Add provider",
+        "edit_title": "Edit provider",
+        "name": "Provider key",
+        "display_name": "Display name",
+        "versions": "Versions",
+        "versions_placeholder": "Comma-separated, e.g. deepseek-chat, deepseek-reasoner",
+        "add": "Add provider",
+        "save": "Save provider",
+        "delete_confirm": "Delete provider {name}? Deletion is rejected while an AI still uses it."
+      },
+      "agents": {
+        "title": "AI instance settings",
+        "hint": "Each AI has its own identity, provider/version, prompt, trigger rule, and permissions; all can be added, edited, or removed.",
+        "add": "Add AI",
+        "empty": "No AI configured; this board is manual-only.",
+        "default_badge": "Default responder",
+        "disabled_badge": "Disabled",
+        "credential": "Credential reference",
+        "new_title": "Add AI instance",
+        "edit_title": "Edit AI instance",
+        "saving": "Saving...",
+        "save": "Save AI settings",
+        "delete_confirm": "Delete AI configuration {name}?"
+      },
+      "common": {
+        "edit": "Edit",
+        "delete": "Delete",
+        "cancel": "Cancel",
+        "refresh": "Refresh"
+      },
+      "transfers": {
+        "title": "Transfer audit",
+        "hint": "Transfers where this board was the source or target.",
+        "loading": "Loading transfer audit...",
+        "empty": "No transfer records yet",
+        "waiting": "Waiting"
+      }
+    },
+    "transfer": {
+      "back": "Back",
+      "eyebrow": "Transfer Items",
+      "title": "Transfer to another board",
+      "subtitle": "Copy or move, single or batch; carries item fields, status, waiting_on, order, comments, event history, and original timestamps/authors. Targets can cross Plans, per board.",
+      "result_title": "Transfer complete",
+      "result_summary": "{mode} {count} item(s)",
+      "downgraded": "{count} item(s) had waiting_on downgraded to none because the target board lacks a matching AI.",
+      "downgraded_badge": "waiting downgraded",
+      "done": "Back to board",
+      "again": "Transfer more",
+      "loading": "Loading available boards...",
+      "items_title": "Select items to transfer",
+      "no_items": "This board has no items to transfer",
+      "target_title": "Target board (may cross Plans)",
+      "no_targets": "No target boards available. Initialize a board in another Plan first.",
+      "harness_board": "DeepSeek Harness Board (global board)",
+      "kanban_board": "{name} · {scope} · {count} item(s)",
+      "kanban_board_with_location": "{name} · {plan} / {module} · {scope} · {count} item(s)",
+      "mode_title": "Transfer mode",
+      "copy": "Copy",
+      "copy_hint": "Keep the item on both source and target boards",
+      "move": "Move",
+      "move_hint": "Hide/remove the item from source and keep a transfer audit record",
+      "submit": "Transfer",
+      "submitting": "Transferring..."
+    },
+    "form": {
+      "back": "Back",
+      "new_eyebrow": "New Item",
+      "edit_eyebrow": "Edit Item",
+      "new_title": "New item",
+      "edit_title": "Edit item",
+      "subtitle": "This item goes onto the current board. You can change its title and body later.",
+      "fields": {
+        "title": "Title",
+        "body": "Body",
+        "kind": "Kind",
+        "priority": "Priority",
+        "tags": "Tags",
+        "assigned_agent": "Assigned AI"
+      },
+      "none_agent": "Unassigned",
+      "title_placeholder": "Describe the request or idea in one line",
+      "body_placeholder": "Context, constraints, expected result... Markdown supported",
+      "tags_placeholder": "Comma-separated, e.g. ui, review",
+      "needs_response": "Ask AI to respond",
+      "needs_response_hint": "The new item enters the inbox and waits for enabled AI",
+      "needs_response_no_ai": "No AI is enabled on this board; the item enters the inbox without an AI waiting queue",
+      "save": "Save",
+      "saving": "Saving...",
+      "cancel": "Cancel"
+    },
+    "detail": {
+      "back": "Back",
+      "transfer": "Transfer",
+      "edit": "Edit",
+      "loading": "Reading item...",
+      "updated": "Updated {time}",
+      "move_label": "Status",
+      "assigned_to": "Assigned to",
+      "unassigned": "Unassigned",
+      "no_body": "This item has no body.",
+      "comments": "Comments",
+      "no_comments": "No comments yet.",
+      "reply_label": "Add a comment",
+      "reply_placeholder": "Add context, answer AI, or mark the next step...",
+      "notify_agent": "Hand back to AI after replying",
+      "send": "Send comment",
+      "sending": "Sending...",
+      "events": "Event history",
+      "no_events": "No event records.",
+      "source_title": "Item source"
+    }
+  }
 }

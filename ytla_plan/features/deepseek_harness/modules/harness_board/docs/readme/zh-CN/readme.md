@@ -44,6 +44,7 @@ version 1.0
 - 普通更新：只读读代码并回应；
 - 人类把卡片移入 `doing`：允许修改文件并执行任务；
 - 每日 idea：Asia/Shanghai 09:00 后只读生成最多 3 条结构化 idea，由 Watcher 调用 `agent/idea` 建卡；
+- `agile/kanban` 看板：同一 Watcher 轮询启用 harness 类 AI 的看板，按触发规则/默认响应 AI 选择候选，先 `claim` 再以对应 `agent_identity` 写回（API 类实例跳过）；
 - 完整规则见 `dataset/watcher_protocol.md`。
 
 ## 变更记录

@@ -69,6 +69,8 @@ start_harness_watcher.bat
 
 Watcher 监听所有人类事件；普通更新先只读读代码并回应，人类把卡片移入 `doing` 后才以 `workspace-write` 执行任务。每天 Asia/Shanghai 09:00 后还会以只读模式生成当天最多 3 条 idea，并由 Watcher 统一调用 `agent/idea` 建卡（状态记录在 `watcher_state.json`）。
 
+Watcher 同时轮询已初始化并启用 harness 类 AI 的 `agile/kanban` 看板：每看板独立游标/恢复状态，按 AI 触发规则与默认响应 AI 选择候选，先 `claim` 再处理，通过对应 `agent_identity` 写回（详见 `dataset/watcher_protocol.md` 3.1 节）。
+
 ## 变更记录
 
 ### 2026-12-18

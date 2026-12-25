@@ -24,6 +24,7 @@
       "ideas": "DeepSeek ideas"
     },
     "search_placeholder": "Search title, body, or tags",
+    "source_from": "From {name}",
     "refresh": "Refresh board",
     "protocol": "Agent protocol",
     "new": "New item",
@@ -78,6 +79,7 @@
       "subtitle": "The board turns reading requests, replying, and proposing ideas into queryable states. You can inspect the queues here too.",
       "new": "New item",
       "protocol": "Agent protocol",
+      "transfer": "Transfer to another board",
       "queues": {
         "agent": {
           "title": "Waiting for DeepSeek",
@@ -130,6 +132,8 @@
     "detail": {
       "back": "Back to board",
       "edit": "Edit",
+      "transfer": "Transfer",
+      "source_title": "Item source",
       "loading": "Reading item...",
       "updated": "Updated {time}",
       "move_label": "Status",
@@ -141,6 +145,31 @@
       "notify_agent": "Hand back to DeepSeek after replying",
       "send": "Send response",
       "sending": "Sending..."
+    },
+    "transfer": {
+      "back": "Back",
+      "eyebrow": "Transfer Items",
+      "title": "Transfer to another board",
+      "subtitle": "Copy or move Harness Board items to any agile/kanban board (cross-Plan per board). Carries item fields, comments, event history, original timestamps, and authors.",
+      "result_title": "Transfer complete",
+      "result_summary": "{mode} {count} item(s)",
+      "downgraded": "{count} item(s) had waiting_on downgraded to none because the target board lacks a matching AI.",
+      "done": "Back to board",
+      "again": "Transfer more",
+      "loading": "Loading available boards...",
+      "items_title": "Select items to transfer",
+      "no_items": "This board has no items to transfer",
+      "target_title": "Target board (agile/kanban)",
+      "no_targets": "No target boards available. Add and initialize an agile/kanban module in any Plan first.",
+      "generic_scope": "Generic",
+      "location": "{plan} / {module}",
+      "mode_title": "Transfer mode",
+      "copy": "Copy",
+      "copy_hint": "Keep the item on both source and target boards",
+      "move": "Move",
+      "move_hint": "Remove the item from source and keep a transfer audit record",
+      "submit": "Transfer",
+      "submitting": "Transferring..."
     }
   }
 }
