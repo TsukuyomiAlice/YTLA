@@ -63,7 +63,10 @@
           </h2>
           <p class="section-hint">按交易日期、交易编号倒序排列；点击一行可在右侧查看/编辑，任意状态均可删除。</p>
         </div>
-        <button class="ghost-btn" @click="store.clearFund()">返回基金列表</button>
+        <div class="header-actions">
+          <FundRefreshButtons :code="store.activeFundCode" />
+          <button class="ghost-btn" @click="store.clearFund()">返回基金列表</button>
+        </div>
       </div>
 
       <div v-if="store.fundTransactions.length === 0" class="empty-box">
@@ -172,6 +175,7 @@ import { usePanelStore } from '@/core/classic/modules/modulePanel/stores/panelSt
 import { useTransactionManagementStore } from '@/features/investment/modules/transaction_management/stores/transactionManagementStore.ts'
 import type { TransactionRecord } from '@/features/investment/modules/transaction_management/services/transactionManagementService.ts'
 import { getTransactionTypeLabel } from '@/features/investment/modules/transaction_management/utils/transactionMeta.ts'
+import FundRefreshButtons from '@/features/investment/modules/fund_info/components/FundRefreshButtons.vue'
 
 const panelStore = usePanelStore()
 const store = useTransactionManagementStore()
@@ -292,6 +296,14 @@ const formatNumber = (value: number | null | undefined, digits: number) => {
     justify-content: space-between;
     align-items: flex-start;
     gap: 16px;
+
+    .header-actions {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
 
     h2 {
       margin: 0;

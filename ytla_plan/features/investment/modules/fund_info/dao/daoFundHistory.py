@@ -1,5 +1,8 @@
 # coding=utf-8
 
+import os
+import sqlite3
+
 from core.classic.frame.database.func import sqliteConnector
 
 """
@@ -109,7 +112,7 @@ def instance_list(code: str, pk_list: list):
 
 def fund_history_insert(code, date, p1, p2, f, sc, note):
     """
-    插入数据
+    插入或更新数据（主键 CODE + TRANSACTION_DATE 幂等）
     :param code:
     :param date:
     :param p1:
@@ -119,12 +122,104 @@ def fund_history_insert(code, date, p1, p2, f, sc, note):
     :param note:
     :return:
     """
-    sql = f"INSERT INTO FUND_HISTORY " \
-          f"(CODE, TRANSACTION_DATE, CURRENT_PRICE, ORIGIN_PRICE, FLUCTUATION, " \
-          f"SHARE_CHANGE_RATIO, SHARE_CHANGE_NOTE) " \
-          f"VALUES ('{code}', '{date}', {str(p1)}, {str(p2)}, {str(f)}, {str(sc)}, '{note}') "
-    res = execute_cursor(sql)
+    sql = (
+        f"INSERT INTO {table_name} "
+        f"(CODE, TRANSACTION_DATE, CURRENT_PRICE, ORIGIN_PRICE, FLUCTUATION, "
+        f"SHARE_CHANGE_RATIO, SHARE_CHANGE_NOTE) "
+        f"VALUES (?, ?, ?, ?, ?, ?, ?) "
+        f"ON CONFLICT(CODE, TRANSACTION_DATE) DO UPDATE SET "
+        f"CURRENT_PRICE = excluded.CURRENT_PRICE, "
+        f"ORIGIN_PRICE = excluded.ORIGIN_PRICE, "
+        f"FLUCTUATION = excluded.FLUCTUATION, "
+        f"SHARE_CHANGE_RATIO = excluded.SHARE_CHANGE_RATIO, "
+        f"SHARE_CHANGE_NOTE = excluded.SHARE_CHANGE_NOTE"
+    )
+    res = execute_cursor(sql, [code, date, p1, p2, f, sc, note])
     return res
+
+
+def _connect_writable():
+    """打开可写的 fund.db 连接（按需创建目录，使用短连接）。"""
+    path = sqliteConnector.database_root(db_name)
+    db_dir = os.path.dirname(path)
+    if db_dir and not os.path.exists(db_dir):
+        os.makedirs(db_dir, exist_ok=True)
+    return sqlite3.connect(path, timeout=10)
+
+
+def _ensure_history_table(conn):
+    conn.execute(
+        f"CREATE TABLE IF NOT EXISTS {table_name}( "
+        f" CODE varchar(6) not null,"
+        f" TRANSACTION_DATE date not null,"
+        f" CURRENT_PRICE double,"
+        f" ORIGIN_PRICE double,"
+        f" FLUCTUATION double,"
+        f" SHARE_CHANGE_RATIO double,"
+        f" SHARE_CHANGE_NOTE varchar(99),"
+        f" constraint CODE_DATE primary key (CODE, TRANSACTION_DATE)"
+        f");"
+    )
+
+
+def fund_history_upsert_many(code, rows):
+    """在单个事务中批量幂等写入某只基金的净值记录。
+
+    rows 中每项为 (日期, 单位净值, 累计净值, 涨跌幅, 份额变动比率, 份额变动备注)。
+    """
+    if not rows:
+        return 0
+    sql = (
+        f"INSERT INTO {table_name} "
+        f"(CODE, TRANSACTION_DATE, CURRENT_PRICE, ORIGIN_PRICE, FLUCTUATION, "
+        f"SHARE_CHANGE_RATIO, SHARE_CHANGE_NOTE) "
+        f"VALUES (?, ?, ?, ?, ?, ?, ?) "
+        f"ON CONFLICT(CODE, TRANSACTION_DATE) DO UPDATE SET "
+        f"CURRENT_PRICE = excluded.CURRENT_PRICE, "
+        f"ORIGIN_PRICE = excluded.ORIGIN_PRICE, "
+        f"FLUCTUATION = excluded.FLUCTUATION, "
+        f"SHARE_CHANGE_RATIO = excluded.SHARE_CHANGE_RATIO, "
+        f"SHARE_CHANGE_NOTE = excluded.SHARE_CHANGE_NOTE"
+    )
+    params = []
+    for row in rows:
+        date, p1, p2, f, sc, note = row
+        params.append((code, date, p1, p2, f, sc, note))
+    conn = _connect_writable()
+    try:
+        with conn:
+            _ensure_history_table(conn)
+            conn.executemany(sql, params)
+        return len(params)
+    finally:
+        conn.close()
+
+
+def fund_history_replace(code, rows):
+    """在单个事务中按 CODE 替换某只基金的全部净值历史。
+
+    任一步失败都会回滚，不会删除旧历史。
+    """
+    conn = _connect_writable()
+    try:
+        with conn:
+            _ensure_history_table(conn)
+            conn.execute(f"DELETE FROM {table_name} WHERE CODE = ?", (code,))
+            if rows:
+                sql = (
+                    f"INSERT INTO {table_name} "
+                    f"(CODE, TRANSACTION_DATE, CURRENT_PRICE, ORIGIN_PRICE, FLUCTUATION, "
+                    f"SHARE_CHANGE_RATIO, SHARE_CHANGE_NOTE) "
+                    f"VALUES (?, ?, ?, ?, ?, ?, ?)"
+                )
+                params = []
+                for row in rows:
+                    date, p1, p2, f, sc, note = row
+                    params.append((code, date, p1, p2, f, sc, note))
+                conn.executemany(sql, params)
+        return len(rows)
+    finally:
+        conn.close()
 
 
 def fund_history_select(code, transaction_date):

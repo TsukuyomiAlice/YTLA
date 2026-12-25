@@ -23,6 +23,9 @@
     <!-- 内容区域 -->
     <div v-if="hasData" class="content-area">
       <div class="fund-info-container">
+        <div class="result-actions">
+          <FundRefreshButtons :code="activeFundCode" :disabled="isLoading" @refreshed="handleFundRefreshed" />
+        </div>
         <FundInfoCard :fund-info="fundInfoStore.fundInfo" />
         <FundPriceChart :history="fundInfoStore.fundHistory" />
       </div>
@@ -56,6 +59,8 @@ import { ref, computed, onMounted, onActivated } from 'vue'
 import { useFundInfoStore } from '@/features/investment/modules/fund_info/stores/fundInfoStore.ts'
 import FundInfoCard from '@/features/investment/modules/fund_info/components/FundInfoCard.vue'
 import FundPriceChart from '@/features/investment/modules/fund_info/components/FundPriceChart.vue'
+import FundRefreshButtons from '@/features/investment/modules/fund_info/components/FundRefreshButtons.vue'
+import type { FundRefreshData } from '@/features/investment/modules/fund_info/services/fundInfoService.ts'
 
 const fundInfoStore = useFundInfoStore()
 
@@ -64,6 +69,7 @@ const fundCodeInput = ref('')
 const isLoading = computed(() => fundInfoStore.isLoading)
 const error = computed(() => fundInfoStore.error)
 const hasData = computed(() => fundInfoStore.fundInfo !== null || fundInfoStore.fundHistory.length > 0)
+const activeFundCode = computed(() => fundInfoStore.fundInfo?.code || fundInfoStore.fundCode || '')
 
 const reloadRecent = () => {
   fundInfoStore.reloadRecentFunds()
@@ -87,6 +93,10 @@ const handleSelectRecent = async (code: string) => {
 const handleBackToDefault = () => {
   fundCodeInput.value = ''
   fundInfoStore.backToDefault()
+}
+
+const handleFundRefreshed = async (payload: FundRefreshData) => {
+  await fundInfoStore.reloadFundData(payload.code)
 }
 </script>
 
@@ -243,5 +253,10 @@ const handleBackToDefault = () => {
   display: flex;
   flex-direction: column;
   gap: 20px;
+
+  .result-actions {
+    display: flex;
+    justify-content: flex-start;
+  }
 }
 </style>

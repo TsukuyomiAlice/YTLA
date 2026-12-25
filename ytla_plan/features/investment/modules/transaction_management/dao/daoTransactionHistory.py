@@ -405,11 +405,12 @@ def transaction_history_get_id_all(plan_id: int, module_id: int, code):
     return res
 
 
-def transaction_fund_code_get(plan_id: int, module_id: int):
+def transaction_fund_code_get(plan_id: int, module_id: int, ensure_table: bool = True):
     """
     获取所有存在的交易的交易记录
+    :param ensure_table: 为 False 时只读查询，不创建数据库或交易表
     """
-    con = DBConnector(plan_id, module_id)
+    con = DBConnector(plan_id, module_id, ensure_table=ensure_table)
     sql = f"SELECT DISTINCT CODE FROM {con.table_name}"
     res = con.execute_cursor(sql)
     return res

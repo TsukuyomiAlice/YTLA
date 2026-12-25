@@ -2,7 +2,7 @@
 from core.classic.frame._type.func.loggerConfig import process_log
 from core.classic.frame.router.instance.instanceProcessToRoutes import Response
 from ..dao import daoFundInfo, daoFundHistory
-from ..script import scriptFundInfo, scriptFundHistory
+from ..script import scriptFundInfo, scriptFundHistory, scriptFundRefreshTask
 
 
 def _fetch_missing_fund_info(code):
@@ -145,6 +145,118 @@ def get_fund_latest_price(code):
                 'origin_price': 0
             }
         response.success = True
+    except Exception as e:
+        response.success = False
+        response.msg = str(e)
+    return response
+
+
+def _latest_history_summary(code):
+    """读取某只基金最新净值日期与最新净值。"""
+    latest_date_rows = daoFundHistory.fund_history_select_latest_date(code)
+    latest_date = latest_date_rows[0]['TRANSACTION_DATE'] if latest_date_rows else ''
+    latest_price_rows = daoFundHistory.fund_history_select_latest_price(code)
+    latest_price = latest_price_rows[0]['CURRENT_PRICE'] if latest_price_rows else 0
+    return latest_date, latest_price
+
+
+@process_log
+def refresh_fund(code, mode='incremental'):
+    """按基金代码刷新净值。
+
+    mode='incremental'：沿用 get_history 做增量更新（基金信息缺失时先抓取名称）；
+    mode='full'：重新拉取全部历史并在单事务中替换旧历史。
+    """
+    response = Response()
+    try:
+        code = str(code or '').strip()
+        if not code:
+            response.fail(400, '基金代码不能为空')
+            return response
+        mode = str(mode or 'incremental').strip()
+        if mode not in ('incremental', 'full'):
+            response.fail(400, '不支持的刷新模式')
+            return response
+        if mode == 'incremental':
+            if len(daoFundInfo.fund_info_select(code)) != 1:
+                ok, msg = _fetch_missing_fund_info(code)
+                if not ok:
+                    response.fail(404, msg)
+                    return response
+            try:
+                updated_count = scriptFundHistory.get_history(code)
+            except Exception as e:
+                response.fail(502, f'获取基金历史净值失败: {e}')
+                return response
+        else:
+            try:
+                updated_count = scriptFundHistory.refresh_full_history(code)
+            except Exception as e:
+                response.fail(502, f'重新拉取基金历史净值失败: {e}')
+                return response
+        latest_date, latest_price = _latest_history_summary(code)
+        response.data = {
+            'code': code,
+            'mode': mode,
+            'updated_count': updated_count,
+            'latest_date': latest_date,
+            'latest_price': latest_price,
+        }
+        response.success = True
+        response.msg = '刷新成功'
+    except Exception as e:
+        response.success = False
+        response.msg = str(e)
+    return response
+
+
+@process_log
+def start_batch_refresh(plan_id):
+    """启动当前 Plan 下全部交易基金的批量净值更新任务。"""
+    response = Response()
+    try:
+        task, code, msg = scriptFundRefreshTask.start_batch_task(plan_id)
+        if code != 200:
+            response.fail(code, msg)
+            return response
+        response.data = task
+        response.success = True
+    except ValueError as e:
+        response.fail(400, str(e))
+    except Exception as e:
+        response.success = False
+        response.msg = str(e)
+    return response
+
+
+@process_log
+def get_batch_refresh_status(plan_id):
+    """获取当前 Plan 最近一个未确认的批量更新任务状态。"""
+    response = Response()
+    try:
+        response.data = scriptFundRefreshTask.get_latest_status(plan_id)
+        response.success = True
+    except ValueError as e:
+        response.fail(400, str(e))
+    except Exception as e:
+        response.success = False
+        response.msg = str(e)
+    return response
+
+
+@process_log
+def ack_batch_refresh(task_id):
+    """确认并隐藏批量更新任务结果。"""
+    response = Response()
+    try:
+        task, code, msg = scriptFundRefreshTask.acknowledge_task(task_id)
+        if code != 200:
+            response.fail(code, msg)
+            return response
+        response.data = task
+        response.success = True
+    except ValueError as e:
+        response.fail(400, str(e))
     except Exception as e:
         response.success = False
         response.msg = str(e)

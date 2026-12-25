@@ -99,6 +99,9 @@
 
     <!-- 内容区域 -->
     <div v-else class="content-area">
+      <div v-if="hasData" class="analysis-action-bar">
+        <FundRefreshButtons :code="activeFundCode" :disabled="isLoading" @refreshed="handleFundRefreshed" />
+      </div>
       <div v-if="sourceNotice" class="source-notice">{{ sourceNotice }}</div>
       <div class="analysis-grid">
         <div class="left-panel">
@@ -135,9 +138,10 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, onMounted, onUnmounted, onActivated, onDeactivated } from 'vue'
 import { useFundTransactionStore } from '@/features/investment/modules/fund_transaction/stores/fundTransactionStore.ts'
-import { FundInfoService } from '@/features/investment/modules/fund_info/services/fundInfoService.ts'
+import { FundInfoService, type FundRefreshData } from '@/features/investment/modules/fund_info/services/fundInfoService.ts'
 import FundInfoCard from '@/features/investment/modules/fund_info/components/FundInfoCard.vue'
 import FundPriceChart from '@/features/investment/modules/fund_info/components/FundPriceChart.vue'
+import FundRefreshButtons from '@/features/investment/modules/fund_info/components/FundRefreshButtons.vue'
 import type { LocateTransactionPayload } from '@/features/investment/modules/fund_info/components/FundPriceChart.vue'
 import HoldingStats from '@/features/investment/modules/fund_transaction/components/HoldingStats.vue'
 import ContinuousStats from '@/features/investment/modules/fund_transaction/components/ContinuousStats.vue'
@@ -252,6 +256,10 @@ const hasData = computed(
     transactionStore.transactionData !== null,
 )
 
+const activeFundCode = computed(
+  () => localFundInfo.value?.code || transactionStore.fundCode || fundCodeInput.value.trim()
+)
+
 const sourceNotice = computed(() => {
   const status = transactionStore.transactionData?.source_status
   if (status === 'missing' || status === 'empty') {
@@ -332,6 +340,28 @@ const loadFund = async (code: string) => {
     localError.value = err instanceof Error ? err.message : '加载失败'
   } finally {
     localIsLoading.value = false
+  }
+}
+
+const handleFundRefreshed = async (payload: FundRefreshData) => {
+  const code = payload.code
+  localError.value = null
+  try {
+    const infoResponse = await fundInfoService.getFundInfo(code)
+    if (infoResponse.success && infoResponse.data) {
+      localFundInfo.value = infoResponse.data
+    }
+    const historyResponse = await fundInfoService.getFundHistory(code)
+    if (historyResponse.success && historyResponse.data) {
+      localFundHistory.value = historyResponse.data
+    }
+    const { planId, moduleId } = getContext()
+    const sourceModuleId = transactionStore.selectedSourceId
+    if (sourceModuleId !== null) {
+      await transactionStore.fetchTransactionAnalysis(planId, moduleId, code, sourceModuleId)
+    }
+  } catch (err) {
+    localError.value = err instanceof Error ? err.message : '刷新后重新加载失败'
   }
 }
 
@@ -581,6 +611,10 @@ const backToDefault = () => {
         }
       }
     }
+  }
+
+  .analysis-action-bar {
+    margin-bottom: 12px;
   }
 
   .source-notice {

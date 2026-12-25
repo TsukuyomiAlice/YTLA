@@ -8,6 +8,8 @@ import requests
 """
 
 url = 'http://api.fund.eastmoney.com/f10/lsjz'
+# 外部请求超时时间（秒），避免单只基金网络异常时长期阻塞
+REQUEST_TIMEOUT = 15
 
 
 def request(code, page, size, start_date, end_date):
@@ -30,7 +32,8 @@ def request(code, page, size, start_date, end_date):
     }
 
     # 呼出请求
-    res = requests.get(url, params=params, headers=headers)
+    res = requests.get(url, params=params, headers=headers, timeout=REQUEST_TIMEOUT)
+    res.raise_for_status()
 
     # 返回结果
     return res

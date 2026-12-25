@@ -75,6 +75,34 @@ export const useFundInfoStore = defineStore('fundInfo', {
       }
     },
 
+    async reloadFundData(code: string) {
+      // 刷新净值后重新读取基金信息和历史净值，失败时保留当前展示的数据
+      this.error = null
+      try {
+        const infoResponse = await fundInfoService.getFundInfo(code)
+        if (infoResponse.success && infoResponse.data) {
+          this.fundInfo = infoResponse.data
+        } else {
+          this.error = infoResponse.message || '获取基金信息失败'
+        }
+        const historyResponse = await fundInfoService.getFundHistory(code)
+        if (historyResponse.success && historyResponse.data) {
+          this.fundHistory = historyResponse.data
+        } else if (!this.error) {
+          this.error = historyResponse.message || '获取历史净值失败'
+        }
+        this.fundCode = code
+        if (this.fundInfo) {
+          this.recentFunds = saveRecentFund(RECENT_FUNDS_STORAGE_KEY, {
+            code,
+            name: this.fundInfo.name || ''
+          })
+        }
+      } catch (error) {
+        this.error = error instanceof Error ? error.message : '重新读取基金数据失败'
+      }
+    },
+
     clear() {
       this.fundInfo = null
       this.fundHistory = []
